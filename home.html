@@ -7,7 +7,7 @@
 <article><small id="tag"></small><h2 id="work"></h2><p id="detail"></p><button class="primary" id="start" onclick="show(1)"></button></article>
 <aside><h3>وضعیت امروز · نمونه</h3><button class="link" onclick="show(3)">پیشرفت ‹</button></aside>
 <main><button onclick="show(2)">کالری دریافتی ＋<b id="cal"></b><small>از ۲٬۲۰۰ کیلوکالری</small><progress max="2200" id="energy"></progress></button><button onclick="show(5)">آب مصرفی ＋<b id="water"></b><small>از ۸ لیوان</small><progress max="8" id="cups"></progress></button></main>
-<nav><button onclick="selectDay(0)">خانه</button><button onclick="show(1)">تمرین</button><button onclick="show(2)">تغذیه</button><button onclick="show(3)">پیشرفت</button></nav>
+<nav><button onclick="selectDay(0)">خانه</button><button onclick="show(1)">تمرین</button><button onclick="show(2)">تغذیه</button><button onclick="show(3)">پیشرفت</button><button style="color:#ffca62" onclick="parent.postMessage('coach',location.origin)">مربی من</button></nav>
 <dialog id="modal"><aside><b id="heading"></b><button id="close" aria-label="بستن" onclick="get('modal').close()">×</button></aside><div id="panel"></div></dialog>
 <script>
 const get=id=>document.getElementById(id),fa=n=>n.toLocaleString('fa-IR'),now=new Date()
