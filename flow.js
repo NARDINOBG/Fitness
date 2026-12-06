@@ -9,6 +9,52 @@ const questions={
  7:['چه امکاناتی داری؟','محل یا وسایل تمرینت رو انتخاب کن.',['باشگاه مجهز','خانه با دمبل','کش تمرینی','فقط وزن بدن']],
  8:['چه روزهایی وقت داری؟','روزهای تمرینت رو انتخاب کن.',['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه']]
 }
+pages.push('تأیید ایمیل','زمان رسیدن به هدف','انتخاب اشتراک','پرداخت آزمایشی','ساخت برنامه')
+questions[15]=['برای رسیدن به هدفت چقدر وقت می‌ذاری؟','این بازه برای برنامه‌ریزیه و رسیدن به هدف در این زمان تضمین نمی‌شه.',['۴ هفته','۸ هفته','۱۲ هفته','۶ ماه','یک سال','فعلاً بدون مهلت']]
+const order=[0,1,14,2,3,15,4,5,6,7,8,9,16,17,18,10,11,12,13],review=[0,1,2,3,15,4,5,6,7,8]
+const paths=[
+'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21a8 7 0 0 1 16 0',
+'M3 5h18v14H3z M3 6l9 7 9-7',
+'M5 2h14v20H5z M5 6h6M5 10h4M5 14h6M5 18h4',
+'M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5M12 12L22 2M17 3v4h4',
+'M4 20v-5h3v5zM11 20V9h3v11zM18 20V3h3v17z',
+'M12 2l9 4v6q-1 6-9 10Q3 18 3 12V6zM8 12h8M12 8v8',
+'M3 19l2-11 4-5 4 3-2 3-2-1-1 6q7-8 13 1-3 9-18 4z',
+'M2 10v4M5 6v12h3V6zM8 12h8M16 6v12h3V6zM22 10v4',
+'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 15l3 3 5-5',
+'M8 5H4v17h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6',
+'M3 6h2M9 6h12M3 12h2M9 12h12M3 18h2M9 18h12',
+'M12 8Q1 3 4 15q2 9 8 6 7 3 9-7 1-10-9-6M12 8q0-6 6-6-1 5-6 6',
+'M2 11l10-9 10 9M5 9v12h5v-7h4v7h5V9',
+'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+'M3 5h18v9M3 5v14h9M3 6l9 6 9-6M14 18l3 3 5-6',
+'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 3',
+'M2 17l-1-12 6 6 5-8 5 8 6-6-2 12zM4 21h16',
+'M2 5h20v14H2zM2 10h20M6 15h4',
+'M12 2l2 7 7 3-7 2-2 8-2-8-8-2 8-3z']
+const icon=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'
+const plans=[['هفتگی','4.99','برای امتحان کردن'],['ماهانه','14.99','هر ماه یک پرداخت'],['سالانه','119.99','۳۳٪ ارزان‌تر از ۱۲ پرداخت ماهانه']]
+let plan=1,verified=false,paid=false,timer,code='246810'
+const money=i=>'<bdi dir="ltr">A$'+plans[i][1]+'</bdi>'
+function extra(){
+ if(page===14)return '<h1>تأیید ایمیل</h1><p>نشانی حساب <bdi id="address"></bdi></p><div class="box">ایمیلی ارسال نمی‌شه. کد آزمایشی <b dir="ltr">'+code+'</b></div><form><label>کد شش‌رقمی<input name="otp" autocomplete="off" required inputmode="numeric" maxlength="6" placeholder="—— —— ——"></label><small class="err" role="alert"></small><button class="primary">تأیید و ادامه</button></form><button onclick="code=String(100000+Math.floor(Math.random()*900000));render()">دریافت کد آزمایشی جدید</button>'
+ if(page===16)return '<h1>اشتراکت رو انتخاب کن</h1><p>قیمت‌های پیشنهادی به دلار استرالیا · مدت اشتراک از بازهٔ هدف جداست.</p>'+plans.map(([name,price,desc],i)=>'<button class="option tier" aria-pressed="'+(i===plan)+'" onclick="plan='+i+';paid=false;render()"><span><b>'+name+'</b><small>'+desc+'</small></span>'+money(i)+'</button>').join('')+'<button class="primary" onclick="go(17)">ادامه به پرداخت · '+money(plan)+'</button>'
+ if(page===17)return '<h1>پرداخت آزمایشی</h1><div class="box"><div class="row">اشتراک '+plans[plan][0]+'<b>'+money(plan)+'</b></div><hr><div class="row">پرداخت واقعی امروز<b dir="ltr">A$0.00</b></div></div><p>کارت بانکی لازم نیست. هیچ مبلغی برداشت و اشتراکی فعال نمی‌شه.</p><button class="primary" onclick="paid=true;go(18)">فرض کن پرداخت شد و برنامه رو بساز</button>'
+ return '<div class="center"><h1>در حال ساخت برنامه</h1><p>'+(paid?'پرداخت آزمایشی موفق بود':'پیش‌نمایش ساخت برنامه')+'</p><div id="ring"><b>۰٪</b></div><p id="phase" aria-live="polite">مرور هدف و بازهٔ زمانی</p><small>نمایش آزمایشی روند ساخت</small></div>'
+}
+function loading(){
+ const start=performance.now(),ring=document.querySelector('#ring')
+ timer=setInterval(()=>{
+ const n=Math.min(100,Math.floor((performance.now()-start)/30))
+ ring.style.setProperty('--n',n+'%')
+ ring.firstChild.textContent=fa(n)+'٪'
+ const msg=n===100?'برنامه آماده‌ست':n>=70?'مرتب‌سازی جلسه‌ها':n>=35?'چیدن روزهای تمرین':'مرور هدف و بازهٔ زمانی'
+ const phase=document.querySelector('#phase')
+ if(phase.textContent!==msg)phase.textContent=msg
+ if(n===100){clearInterval(timer);timer=setTimeout(()=>{history.replaceState(null,'','#workout');route()},350)}
+ },30)
+}
+
 const values={},fa=n=>n.toLocaleString('fa-IR')
 let page=0,duration=30
 function go(n){
@@ -19,7 +65,7 @@ function go(n){
  window.scrollTo(0,0)
 }
 document.querySelector('#pages').onclick=()=>menu.showModal()
-document.querySelector('#links').innerHTML=pages.map((name,i)=>'<button onclick="go('+i+')">'+fa(i+1)+' · '+name+'</button>').join('')
+document.querySelector('#links').innerHTML=order.map((i,j)=>'<button onclick="go('+i+')">'+icon(i)+fa(j+1)+' · '+pages[i]+'</button>').join('')
 function choose(j){
  let picks=values[page]||[]
  if([5,6,8].includes(page)){
@@ -33,11 +79,14 @@ function choose(j){
  main.querySelectorAll('[data-choice]').forEach((b,i)=>b.setAttribute('aria-pressed',picks.includes(i)))
  main.querySelector('.primary').disabled=!picks.length
 }
-function next(text='ادامه'){return '<button class="primary" onclick="go('+(page+1)+')">'+text+'</button>'}
+function next(text='ادامه'){return '<button class="primary" onclick="go('+(order[order.indexOf(page)+1])+')">'+text+'</button>'}
 function summary(i){return values[i]?.map(x=>questions[i][2][x]).join('، ')||'انتخاب نشده'}
 function render(){
- let out=page?'<div class="row"><button onclick="go('+(page-1)+')">→ بازگشت</button>'+(page<=9?'<small>مرحلهٔ '+fa(page+1)+' از ۱۰</small>':'')+'</div>':''
- if(page>0&&page<=9)out+='<progress max="10" value="'+(page+1)+'"></progress>'
+ clearTimeout(timer)
+ const step=order.indexOf(page)+1,prev=page===10?9:order[step-2]
+ document.title='Fitness | '+pages[page]
+ let out=page?'<div class="row"><button onclick="go('+prev+')">→ بازگشت</button>'+(step<=12?'<small>مرحلهٔ '+fa(step)+' از ۱۲</small>':'')+'</div>':''
+ if(page&&step<=12)out+='<progress max="12" value="'+step+'"></progress>'
  if(questions[page]){
   const [title,hint,items]=questions[page]
   out+='<div class="'+(page?'':'center')+'"><h1>'+title+'</h1><p>'+hint+'</p><div class="'+(page?'':'duo')+'">'
@@ -45,21 +94,22 @@ function render(){
   if(page===8)out+='<label>مدت هر جلسه<select onchange="duration=Number(this.value)">'+[15,30,45,60,75,90].map(n=>'<option value="'+n+'" '+(duration===n?'selected':'')+'>'+fa(n)+' دقیقه</option>').join('')+'</select></label>'
   out+=next(page?'ادامه':'ادامه برای ثبت‌نام')+'</div>'
  }else if(page===1){
-  out+='<h1>ساخت حساب</h1><p>پیش‌نمایش ثبت‌نام · ایمیلی ارسال نمی‌شه.</p><form><label>نام نمایشی<input name="nickname" maxlength="30" required dir="auto" style="direction:rtl"></label><label>ایمیل<input name="email" type="email" required placeholder="name@example.com"></label><button class="primary">ادامه</button></form><button onclick="go(2)">بررسی بدون ثبت‌نام ←</button>'
+  out+='<h1>ساخت حساب</h1><p>پیش‌نمایش ثبت‌نام · ایمیلی ارسال نمی‌شه.</p><form><label>نام نمایشی<input name="nickname" maxlength="30" required dir="auto" style="direction:rtl"></label><label>ایمیل<input name="email" type="email" required placeholder="name@example.com"></label><button class="primary">ادامه</button></form><button onclick="values[1]={nickname:&#39;مهمان&#39;,email:&#39;demo@example.com&#39;};verified=false;go(14)">ادامه با حساب نمونه ←</button>'
  }else if(page===2){
   out+='<h1>مشخصات بدنی</h1><p>این پیش‌نمایش برای بزرگسالان طراحی شده.</p><form>'+[['age','سن (سال)',18,120,1],['height','قد (سانتی‌متر)',50,270,0.1],['weight','وزن (کیلوگرم)',20,500,0.1]].map(([k,t,min,max,step])=>'<label>'+t+'<input name="'+k+'" type="number" inputmode="decimal" required min="'+min+'" max="'+max+'" step="'+step+'"></label>').join('')+'<button class="primary">ادامه</button></form>'
+ }else if(page>=14){out+=extra()
  }else if(page===9){
   out+='<h1>مرور اطلاعات</h1><p>برای تغییر هر مورد روی همون ردیف بزن.</p>'
-  for(let j=0;j<9;j++){
-   out+='<button class="box" onclick="go('+j+')"><small>'+pages[j]+' ‹</small><br><b id="item'+j+'"></b></button>'
+  for(const j of review){
+   out+='<button class="box" onclick="go('+j+')"><small>'+icon(j)+pages[j]+' ‹</small><br><b id="item'+j+'"></b></button>'
   }
-  out+=next('مشاهدهٔ برنامهٔ نمونه')
+  out+=next('مشاهدهٔ قیمت و ساخت برنامه')
  }else if(page===10){
   out+='<h1>برنامهٔ تمرینی نمونه</h1><p>چیدمان آزمایشی برای مرور صفحه‌هاست. شدت و حرکات هنوز با وضعیت بدنی تو تنظیم نشده‌اند.</p>'
   if(values[5]?.some(j=>j>0))out+='<div class="box">محدودیت ثبت‌شده · '+summary(5)+'<br>انتخاب حرکات به بررسی تخصصی نیاز داره.</div>'
   const days=values[8]?.length?values[8]:[0,2,4]
   const sessions=['پشت و جلو بازو','سینه و پشت بازو','سرشانه و بازو','پایین‌تنه']
-  out+='<p>'+summary(3)+' · '+summary(7)+'</p>'+days.slice().sort((a,b)=>a-b).map((d,i)=>'<div class="box row"><b>'+questions[8][2][d]+'</b>'+sessions[i%4]+'<small>'+fa(duration)+' دقیقه</small></div>').join('')+next('بررسی تغذیه')
+  out+='<p>'+summary(3)+' · بازهٔ هدف: '+summary(15)+' · '+summary(7)+'</p>'+days.slice().sort((a,b)=>a-b).map((d,i)=>'<div class="box row"><b>'+questions[8][2][d]+'</b>'+sessions[i%4]+'<small>'+fa(duration)+' دقیقه</small></div>').join('')+next('بررسی تغذیه')
  }else if(page===11){
   out+='<h1>تغذیهٔ روزانه</h1><p>نمونهٔ نمایش وعده‌ها · مقادیر و کالری شخصی بعداً تنظیم می‌شن.</p>'+[['صبحانه','نان سنگک، تخم‌مرغ و خیار'],['ناهار','مرغ، برنج و سالاد'],['میان‌وعده','میوه و ماست'],['شام','عدسی و سبزیجات']].map(([meal,food])=>'<div class="box"><b>'+meal+'</b><br>'+food+'</div>').join('')+next('رفتن به خانه')
  }else if(page===12){
@@ -67,16 +117,26 @@ function render(){
  }else{
   out+='<h1>منابع علمی</h1><p>منابع پیشنهادی برای طراحی برنامه‌های آینده</p>'+[['ACSM ۲۰۲۶ · اصول تمرین مقاومتی','https://pubmed.ncbi.nlm.nih.gov/41843416/'],['مطالعهٔ مروری رشد عضلات زنان و مردان','https://pmc.ncbi.nlm.nih.gov/articles/PMC11869894/'],['ACE · راهنمای اجرای حرکات','https://www.acefitness.org/resources/everyone/exercise-library/equipment/']].map(([t,url])=>'<div class="box"><a target="_blank" rel="noopener" href="'+url+'">'+t+' ↗</a></div>').join('')+'<button class="primary" onclick="go(0)">برگشت به شروع</button>'
  }
- main.innerHTML=out
+ main.innerHTML=out.replace('<h1>','<h1>'+icon(page))
+ if(page===14)document.querySelector('#address').textContent=values[1]?.email||'demo@example.com'
+ if(page===18)loading()
  if(questions[page])main.querySelector('.primary').disabled=!values[page]?.length
- if(page===9)for(let i=0;i<9;i++){
+ if(page===9)for(const i of review){
   let text=i===1?values[1]?.nickname||'مهمان':i===2?(values[2]?values[2].age+' سال، '+values[2].height+' سانتی‌متر، '+values[2].weight+' کیلوگرم':'وارد نشده'):summary(i)
-  document.querySelector('#item'+i).textContent=text+(i===8?' · '+fa(duration)+' دقیقه':'')
+  document.querySelector('#item'+i).textContent=text+(i===1&&verified?' · تأیید آزمایشی شد':'')+(i===8?' · '+fa(duration)+' دقیقه':'')
  }
  const form=main.querySelector('form')
  if(form){
   for(const input of form.querySelectorAll('input'))input.value=values[page]?.[input.name]||''
-  form.onsubmit=e=>{e.preventDefault();values[page]=Object.fromEntries(new FormData(form));go(page+1)}
+  form.onsubmit=e=>{
+   e.preventDefault()
+   const data=Object.fromEntries(new FormData(form))
+   if(page===14){
+    if(data.otp.replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)%16)!==code){form.querySelector('.err').textContent='کد درست نیست. کد آزمایشی بالا رو وارد کن.';return}
+    verified=true
+   }else{values[page]=data;if(page===1)verified=false}
+   go(order[order.indexOf(page)+1])
+  }
  }
 }
 window.addEventListener('message',e=>{
@@ -85,7 +145,7 @@ window.addEventListener('message',e=>{
  if(e.data==='ready')e.source.postMessage({name:values[1]?.nickname||'مهمان',days:values[8]?.length?values[8]:[0,2,4],duration},'*')
 })
 
-const routes='start signup body goal experience limits muscles equipment schedule review workout nutrition home sources'.split(' ')
+const routes='start signup body goal experience limits muscles equipment schedule review workout nutrition home sources verify timeline pricing payment building'.split(' ')
 function route(){
  menu.close()
  page=Math.max(0,routes.indexOf(location.hash.slice(1)))
