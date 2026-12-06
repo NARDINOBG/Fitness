@@ -13,6 +13,7 @@ const values={},fa=n=>n.toLocaleString('fa-IR')
 let page=0,duration=30
 function go(n){
  menu.close()
+ if(location.hash!==("#"+routes[n]))history.pushState(null,"","#"+routes[n])
  page=n
  render()
  window.scrollTo(0,0)
@@ -83,4 +84,14 @@ window.addEventListener('message',e=>{
  if(e.data==='menu')menu.showModal()
  if(e.data==='ready')e.source.postMessage({name:values[1]?.nickname||'مهمان',days:values[8]?.length?values[8]:[0,2,4],duration},'*')
 })
-render()
+
+const routes='start signup body goal experience limits muscles equipment schedule review workout nutrition home sources'.split(' ')
+function route(){
+ menu.close()
+ page=Math.max(0,routes.indexOf(location.hash.slice(1)))
+ render()
+ window.scrollTo(0,0)
+ if(location.hash==='#pages')menu.showModal()
+}
+window.addEventListener('hashchange',route)
+route()
