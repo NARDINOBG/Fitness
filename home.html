@@ -1,0 +1,66 @@
+<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Fitness | خانه</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:720px;background:#0e0f11;color:white;font:15px/1.7 Tahoma,Arial,sans-serif;padding:24px 18px 90px}header,nav,section,aside{display:flex;align-items:center;justify-content:space-between;gap:6px}header{direction:ltr;font:italic 900 23px Arial;letter-spacing:1px}em,nav button:first-child,article small,.link{color:#ffcf66}button,input{background:none;color:inherit;font:inherit;border:none;cursor:pointer;padding:0}header button{border:1px solid #745831;background:#2a2319;color:#ffcf66;border-radius:50%;width:42px;height:42px;font: bold 18px Arial}h1{margin:18px 0 0;font-size:24px}small,p{color:#afb0b5}section{margin:18px 0}section button{font-size:11px;flex:1;border-radius:16px;padding:9px 0;color:#bdc0c6}section b{display:block;font-size:17px}section .active,.primary{background:#ffcf66;color:#17130a}article{background:linear-gradient(270deg,#030303 0%,#030303ca 31%,transparent 80%),url(workout.png) left center/cover;border-radius:22px;padding:30px 18px;border:1px solid #393637;display:flex;align-items:flex-start;flex-direction:column;justify-content:center;min-height:clamp(235px,48vw,330px)}h2{margin:6px 0;font-size:22px}p{margin:4px 0 20px;font-size:14px}.primary{padding:10px 20px;border-radius:13px;font-weight:bold}main{display:grid;grid-template-columns:1fr 1fr;gap:12px}main button,dialog{padding:16px;background:#1c1d20;color:white;border-radius:18px;border:1px solid #303135;text-align:right}main b{display:block;font-size:23px;margin:10px 0 0}main small{display:block}progress{width:100%;height:6px;accent-color:#ffcf66}main button+button progress{accent-color:#7acaed}nav{position:fixed;inset:auto 0 0;max-width:720px;margin:auto;background:#191a1cee;border-top:1px solid #343538;padding:14px 22px calc(14px + env(safe-area-inset-bottom));color:#ccc}nav button{padding:4px;font-size:14px}dialog{width:min(92%,420px);padding:22px}dialog::backdrop{background:#000b}label{display:block;margin:15px 0}input{accent-color:#fc6}input[type=number]{display:block;border:1px solid #777;border-radius:10px;padding:10px;margin:16px 0;width:100%}#close{font-size:24px}button:active{opacity:.7}
+</style>
+<header><button onclick="parent.postMessage('menu','*')">☰ صفحه‌ها</button><strong><em>///</em> FITNESS</strong><button onclick="show(4)">●</button></header>
+<h1>سلام، مهمان</h1><small id="today"></small><section id="days"></section>
+<article><small id="tag"></small><h2 id="work"></h2><p id="detail"></p><button class="primary" id="start" onclick="show(1)"></button></article>
+<aside><h3>وضعیت امروز · نمونه</h3><button class="link" onclick="show(3)">پیشرفت ‹</button></aside>
+<main><button onclick="show(2)">کالری دریافتی ＋<b id="cal"></b><small>از ۲٬۲۰۰ کیلوکالری</small><progress max="2200" id="energy"></progress></button><button onclick="show(5)">آب مصرفی ＋<b id="water"></b><small>از ۸ لیوان</small><progress max="8" id="cups"></progress></button></main>
+<nav><button onclick="selectDay(0)">خانه</button><button onclick="show(1)">تمرین</button><button onclick="show(2)">تغذیه</button><button onclick="show(3)">پیشرفت</button></nav>
+<dialog id="modal"><aside><b id="heading"></b><button id="close" aria-label="بستن" onclick="get('modal').close()">×</button></aside><div id="panel"></div></dialog>
+<script>
+const get=id=>document.getElementById(id),fa=n=>n.toLocaleString('fa-IR'),now=new Date()
+let minutes=30;let plans=[['پشت و جلو بازو','لت سیم‌کش','قایقی دستگاه','جلو بازو دمبل'],['استراحت'],['سینه و پشت بازو','پرس سینه','فلای دستگاه','پشت بازو سیم‌کش'],['استراحت'],['سرشانه و بازو','نشر جانب','پرس سرشانه','جلو بازو سیم‌کش'],['پایین‌تنه','پشت پا دستگاه','ساق پا نشسته','پل باسن'],['استراحت']]
+let selected=0,data={cal:1240,water:4,done:{}}
+let key='fitness-preview-'+now.toDateString()
+try{data=JSON.parse(localStorage.getItem(key))||data}catch{}
+function date(i,options){let d=new Date(now);d.setDate(now.getDate()+i);return d.toLocaleDateString('fa-IR',options)}
+function selectDay(i){
+ selected=i
+ get('today').textContent=date(0,{weekday:'long',day:'numeric',month:'long'})+' · هفتهٔ اول از ۱۶'
+ get('days').innerHTML=plans.map((a,j)=>'<button class="'+(j===i?'active':'')+'" onclick="selectDay('+j+')">'+(j?date(j,{weekday:'short'}):'امروز')+'<b>'+date(j,{day:'numeric'})+'</b></button>').join('')
+ const rest=plans[i].length===1,count=data.done[i]?.length||0
+ get('work').textContent=plans[i][0]
+ get('tag').textContent=i?date(i,{weekday:'long'}):'تمرین نمونه'
+ get('detail').textContent=rest?'روز بازیابی':'۳ حرکت • '+fa(minutes)+' دقیقه'
+ get('start').textContent=rest?'جلسهٔ بعدی':count===3?'مرور تمرین':count?'ادامهٔ تمرین':'شروع تمرین  ‹'
+ for(const [id,bar] of [['cal','energy'],['water','cups']]){get(id).textContent=fa(data[id]);get(bar).value=data[id]}
+ try{localStorage.setItem(key,JSON.stringify(data))}catch{}
+}
+function show(i){
+ if(i===1&&plans[selected].length===1){for(let n=1;n<=7;n++){let index=(selected+n)%7;if(plans[index].length>1){selectDay(index);break}}return}
+ const panel=get('panel'),field=i===2?'cal':'water'
+ get('heading').textContent=['',plans[selected][0],'کالری امروز','پیشرفت تمرین','مهرداد','آب مصرفی امروز'][i]
+ if(i===1)panel.innerHTML=plans[selected].slice(1).map((name,j)=>'<label><input type="checkbox" '+(data.done[selected]?.includes(j)?'checked':'')+' onchange="record('+j+',this.checked)"> '+name+'</label>').join('')+'<button class="primary" onclick="get(\'modal\').close()">ثبت و بازگشت</button>'
+ if(i===2||i===5){
+ panel.innerHTML='<form><label>'+(i===2?'مجموع کیلوکالری':'تعداد لیوان')+'<input type="number" min="0" required value="'+data[field]+'"></label><button class="primary">ذخیره</button></form>'
+ panel.querySelector('form').onsubmit=e=>{e.preventDefault();data[field]=Number(e.target.elements[0].value);selectDay(selected);get('modal').close()}
+ }
+ if(i===3)panel.innerHTML=plans.map((a,j)=>a.length>1?'<p>'+a[0]+' · '+fa(data.done[j]?.length||0)+' از ۳ حرکت</p>':'').join('')
+ if(i===4)panel.innerHTML='<p>پیش‌نمایش برنامهٔ ۱۶ هفته‌ای با اطلاعات نمونه</p>'
+ get('modal').showModal()
+}
+function record(j,checked){
+ const done=new Set(data.done[selected])
+ if(checked)done.add(j);else done.delete(j)
+ data.done[selected]=Array.from(done);selectDay(selected)
+}
+selectDay(0)
+window.addEventListener('message',e=>{
+ if(e.source!==parent||typeof e.data?.name!=='string'||!Array.isArray(e.data.days))return
+ document.querySelector('h1').textContent='سلام، '+e.data.name
+ const workouts=plans.filter(a=>a.length>1)
+ const days=e.data.days.slice().sort((a,b)=>a-b)
+ minutes=e.data.duration
+ plans=Array.from({length:7},(_,i)=>{
+ const index=days.indexOf((now.getDay()+1+i)%7)
+ return index<0?['استراحت']:workouts[index%4]
+ })
+ key+='-'+days.join('')
+ data={cal:1240,water:4,done:{}}
+ try{data=JSON.parse(localStorage.getItem(key))||data}catch{}
+ selectDay(0)
+})
+parent.postMessage('ready','*')
+</script></html>
