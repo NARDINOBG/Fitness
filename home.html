@@ -2,12 +2,25 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:720px;background:#0e0f11;color:white;font:15px/1.7 Tahoma,Arial,sans-serif;padding:24px 18px 90px}header,nav,section,aside{display:flex;align-items:center;justify-content:space-between;gap:6px}header{direction:ltr;font:italic 900 23px Arial;letter-spacing:1px}em,nav button:first-child,article small,.link{color:#ffcf66}button,input{background:none;color:inherit;font:inherit;border:none;cursor:pointer;padding:0}header button{border:1px solid #745831;background:#2a2319;color:#ffcf66;border-radius:50%;width:42px;height:42px;font: bold 18px Arial}h1{margin:18px 0 0;font-size:24px}small,p{color:#afb0b5}section{margin:18px 0}section button{font-size:11px;flex:1;border-radius:16px;padding:9px 0;color:#bdc0c6}section b{display:block;font-size:17px}section .active,.primary{background:#ffcf66;color:#17130a}article{background:linear-gradient(270deg,#030303 0%,#030303ca 31%,transparent 80%),url(workout.png) left center/cover;border-radius:22px;padding:30px 18px;border:1px solid #393637;display:flex;align-items:flex-start;flex-direction:column;justify-content:center;min-height:clamp(235px,48vw,330px)}h2{margin:6px 0;font-size:22px}p{margin:4px 0 20px;font-size:14px}.primary{padding:10px 20px;border-radius:13px;font-weight:bold}main{display:grid;grid-template-columns:1fr 1fr;gap:12px}main button,dialog{padding:16px;background:#1c1d20;color:white;border-radius:18px;border:1px solid #303135;text-align:right}main b{display:block;font-size:23px;margin:10px 0 0}main small{display:block}progress{width:100%;height:6px;accent-color:#ffcf66}main button+button progress{accent-color:#7acaed}nav{position:fixed;inset:auto 0 0;max-width:720px;margin:auto;background:#191a1cee;border-top:1px solid #343538;padding:14px 22px calc(14px + env(safe-area-inset-bottom));color:#ccc}nav button{padding:4px;font-size:14px}dialog{width:min(92%,420px);padding:22px}dialog::backdrop{background:#000b}label{display:block;margin:15px 0}input{accent-color:#fc6}input[type=number]{display:block;border:1px solid #777;border-radius:10px;padding:10px;margin:16px 0;width:100%}#close{font-size:24px}button:active{opacity:.7}
 </style>
+<style>
+:root{color-scheme:dark;--gold:#ffd17c;--lime:#b7fa59;--aqua:#44ebd0;--line:#245252}
+body{min-height:100svh;background:radial-gradient(ellipse at 86% 0%,#0d5a57aa,transparent 52%),radial-gradient(ellipse at 0 88%,#063d3a80,transparent 55%),#041719;background-attachment:fixed;color:#f2fbf8}
+header{padding-bottom:10px;border-bottom:1px solid #47e3c22e}header strong{color:#f5fff9}header button,nav,dialog,.box,.option,select,input,#coach textarea,.reply,body>main>button:not(.primary,.portrait){background-color:#0b292b;border-color:var(--line)}
+h1 svg,svg,button,a,.box b,#coach summary,em,i{color:var(--gold)}small,p,label,nav{color:#b3cfcb}
+.primary,#send,.mine{background:linear-gradient(112deg,#ffe1a0,#f6bc55);color:#161405}
+button:disabled,.primary:disabled{background:#173737;color:#91aeaa}
+.option:hover,#quick button:hover{background:#124643}button[aria-pressed=true],.pack:has(:checked){outline:2px solid var(--lime);outline-offset:-2px;background-color:#174338}
+button[aria-pressed=true]:after,.portrait[aria-pressed=true] span:after,section .active{background:var(--lime);border-color:var(--lime);color:#09201d}.portrait[aria-pressed=true] span{box-shadow:inset 0 0 0 2px var(--lime)}
+progress,input{accent-color:var(--lime)}main button+button progress{accent-color:var(--aqua)}#ring{background:conic-gradient(var(--lime) var(--n,0%),#174143 0)}#ring b{background:#062124}
+#coach .intro{background:linear-gradient(125deg,#0a2729,#10514f);border-color:#28706a}#quick button,dialog button,hr{border-color:var(--line)}nav{background:#062023fa}article{border-color:#25766c;background-image:linear-gradient(270deg,#042222,#052725ca 32%,transparent 85%),url(workout.png)}
+.period,.pack{display:flex;gap:8px;align-items:center}.period button,.pack{background:#0b292b;border:1px solid var(--line);border-radius:16px;color:white;padding:12px;flex:1}.period button{font-size:14px;padding:12px 2px}.period{margin-bottom:12px}.period bdi,.pack bdi{font:bold 16px Arial;color:var(--gold)}.pack{cursor:pointer;margin:8px 0}.pack input{width:20px;height:20px;flex:none;cursor:pointer}.pack span{flex:1;font-weight:bold}.pack small{display:block;font-size:12px;font-weight:normal;margin-top:4px}.sum{position:sticky;bottom:0;background:#041719f5;padding:8px 0 max(10px,env(safe-area-inset-bottom))}.sum button{margin:0}h2{font-size:19px;margin:16px 0 4px}button:focus-visible,input:focus-visible{outline:2px solid var(--aqua)}.tools button{font-size:13px;color:var(--gold);border:1px solid var(--line)}
+</style>
 <header><button onclick="parent.postMessage('menu','*')">☰ صفحه‌ها</button><strong><em>///</em> FITNESS</strong><button onclick="show(4)">●</button></header>
 <h1>سلام، مهمان</h1><small id="today"></small><section id="days"></section>
 <article><small id="tag"></small><h2 id="work"></h2><p id="detail"></p><button class="primary" id="start" onclick="show(1)"></button></article>
 <aside><h3>وضعیت امروز · نمونه</h3><button class="link" onclick="show(3)">پیشرفت ‹</button></aside>
 <main><button onclick="show(2)">کالری دریافتی ＋<b id="cal"></b><small>از ۲٬۲۰۰ کیلوکالری</small><progress max="2200" id="energy"></progress></button><button onclick="show(5)">آب مصرفی ＋<b id="water"></b><small>از ۸ لیوان</small><progress max="8" id="cups"></progress></button></main>
-<nav><button onclick="selectDay(0)">خانه</button><button onclick="show(1)">تمرین</button><button onclick="show(2)">تغذیه</button><button onclick="show(3)">پیشرفت</button><button style="color:#ffca62" onclick="parent.postMessage('coach',location.origin)">مربی من</button></nav>
+<section class="tools"><button onclick="parent.postMessage('addons',location.origin)">افزونه‌های من</button><button onclick="show(6)">ثبت وزن</button><button onclick="shareDay()">اشتراک‌گذاری</button></section><nav><button onclick="selectDay(0)">خانه</button><button onclick="show(1)">تمرین</button><button onclick="show(2)">تغذیه</button><button onclick="show(3)">پیشرفت</button><button style="color:#ffca62" onclick="parent.postMessage('coach',location.origin)">مربی من</button></nav>
 <dialog id="modal"><aside><b id="heading"></b><button id="close" aria-label="بستن" onclick="get('modal').close()">×</button></aside><div id="panel"></div></dialog>
 <script>
 const get=id=>document.getElementById(id),fa=n=>n.toLocaleString('fa-IR'),now=new Date()
@@ -28,7 +41,21 @@ function selectDay(i){
  for(const [id,bar] of [['cal','energy'],['water','cups']]){get(id).textContent=fa(data[id]);get(bar).value=data[id]}
  try{localStorage.setItem(key,JSON.stringify(data))}catch{}
 }
+async function shareDay(){
+ const text='Fitness · '+date(0,{weekday:'long',month:'long',day:'numeric'})+' · '+plans[0][0]+' · '+fa(data.done[0]?.length||0)+' حرکت انجام شد'
+ try{if(navigator.share){await navigator.share({text});return}
+ await navigator.clipboard.writeText(text);alert('خلاصهٔ امروز کپی شد.')}
+ catch(e){if(e.name!=='AbortError')prompt('خلاصهٔ امروز رو کپی کن',text)}
+}
 function show(i){
+ if(i===6){
+ get('heading').textContent='وزن امروز'
+ get('panel').innerHTML='<form><label>کیلوگرم<input type="number" required min="20" max="500" step="0.1" inputmode="decimal"></label><button class="primary">ذخیرهٔ وزن</button></form>'
+ const form=get('panel').querySelector('form'),input=form.querySelector('input')
+ input.value=data.weight||''
+ form.onsubmit=e=>{e.preventDefault();data.weight=Number(input.value);selectDay(selected);get('modal').close()}
+ get('modal').showModal();return
+ }
  if(i===1&&plans[selected].length===1){for(let n=1;n<=7;n++){let index=(selected+n)%7;if(plans[index].length>1){selectDay(index);break}}return}
  const panel=get('panel'),field=i===2?'cal':'water'
  get('heading').textContent=['',plans[selected][0],'کالری امروز','پیشرفت تمرین','مهرداد','آب مصرفی امروز'][i]
