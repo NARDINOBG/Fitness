@@ -1,0 +1,15 @@
+.wall-motion{margin:8px auto 12px;width:min(100%,365px);border:1px solid #41716a;border-radius:13px;background:#102e2b;overflow:hidden}
+.wall-motion .wall-motion-art{width:100%;height:auto;max-height:290px;display:block;background:#09272f}
+.wall-motion .wall-motion-stage{display:grid;place-items:center;background:#0b303b;aspect-ratio:1152/1170}
+.wall-motion .wall-motion-art{width:100%;max-height:none;height:auto}
+.wall-motion .wall-motion-poster{display:block;width:100%;height:auto}
+.wall-motion .wall-motion-art[hidden],.wall-motion .wall-motion-poster[hidden]{display:none}
+.wall-motion[data-motion-kind="curl"]{width:min(100%,250px)}
+.wall-motion[data-motion-kind="curl"] .wall-motion-stage{aspect-ratio:700/933}
+.wall-motion[data-motion-kind="curl"] .wall-motion-poster{aspect-ratio:700/933;object-fit:cover;object-position:left}
+.wall-motion .wall-motion-stage{position:relative}
+.workout-player .wall-motion .motion-tap{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;border:0;background:none;border-radius:12px;touch-action:manipulation}
+.workout-player .wall-motion .motion-tap:focus-visible{opacity:1;outline:3px solid #b6ef59;outline-offset:-4px}
+
+.wall-motion[data-motion-kind="bird"]{width:min(100%,500px)}
+.wall-motion[data-motion-kind="bird"] .wall-motion-stage{aspect-ratio:4/3}
