@@ -1,0 +1,89 @@
+/* Read-only calendar previews and saved sessions; not adaptive programming. */
+let workoutWeekOffset=0;
+function workoutWeekMove(delta){
+ workoutWeekOffset=Math.max(-520,Math.min(52,workoutWeekOffset+Math.sign(delta)));
+ dailyWorkoutPage();
+}
+function workoutLocationLabel(loc){
+ const option=trainingLocations.find(([id])=>id===loc);
+ return option?tr(option[1],option[2]):'';
+}
+function resetDailyLocationAfterFinish(date){
+ if(!journeyDate(date))return;
+ delete db.dailyLocation;
+ if(entryMode==='dailyEquipment')entryMode='paths';
+}
+function workoutDemo(loc){
+ const styles=equipmentStyles(),bodyOnly=styles.includes('bodyweight');
+ if(styles.some(x=>x!=='strength'&&x!=='bodyweight')||!['full','home'].includes(loc))return null;
+ return loc==='home'||bodyOnly?{plan:alternatives['Bodyweight only'],equipment:'Bodyweight only'}:{plan:gym,equipment:'Full gym'};
+}
+function workoutRowDate(d){return new Intl.DateTimeFormat(db.language==='fa'?'fa-IR':'en-AU',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'}).format(journeyDate(d))}
+function workoutWeightText(weight){
+ return typeof weight==='number'&&Number.isFinite(weight)?esc(weight)+' '+tr('kg','کیلوگرم'):
+ weight==='Bodyweight'?tr('Bodyweight','وزن بدن'):typeof weight==='string'?esc(weight):'';
+}
+function workoutReadOnly(log){
+ const sets=Array.isArray(log.sets)?log.sets:[];
+ const actions=sets.map(x=>{
+  const info=x.skipped?tr('Skipped','انجام نشد')+(x.reason?' · '+esc(x.reason):''):
+    (Number.isFinite(x.reps)?esc(x.reps)+' '+tr('reps','تکرار'):'')+(workoutWeightText(x.weight)?' · '+workoutWeightText(x.weight):'');
+  return '<li><strong>'+esc(workoutExerciseName(x.exercise))+'</strong> · '+info+'</li>';
+ }).join('');
+ const movements=Array.isArray(log.plan)&&log.plan.length?'<p>'+tr('Movements in this session: ','حرکت‌های این جلسه: ')+log.plan.filter(Array.isArray).map(x=>esc(workoutExerciseName(x))).join(' · ')+'</p>':'';
+ const loc=workoutLocationLabel(log.location);
+ return (loc?'<p>'+tr('Location: ','محل: ')+loc+'</p>':'')+movements+(actions?'<ul>'+actions+'</ul>':'<p>'+tr('No sets were recorded for this session.','ستّی برای این جلسه ثبت نشده.')+'</p>');
+}
+function workoutSavedDetails(log){
+ const sets=Array.isArray(log.sets)?log.sets:[];
+ return '<details class="workout-read-only"><summary>'+tr('View saved workout','دیدن تمرین ثبت‌شده')+' · '+sets.filter(x=>!x.skipped).length+' '+tr('sets completed','ست انجام‌شده')+'</summary>'+workoutReadOnly(log)+'</details>';
+}
+function workoutPreviewDetails(loc){
+ const demo=workoutDemo(loc);
+ return '<details class="workout-read-only"><summary>'+tr('View workout · read only','دیدن تمرین · فقط مشاهده')+'</summary><p>'+tr('Example for your default training location. It is not an assigned session.','نمونه برای محل تمرین پیش‌فرض؛ جلسهٔ اختصاصی نیست.')+'</p>'+(demo?'<ul>'+demo.plan.map(x=>'<li>'+esc(workoutExerciseName(x))+'</li>').join('')+'</ul>':'<p>'+tr('No compatible sample for this location or style.','نمونهٔ سازگار با این محل یا سبک فعلاً آماده نیست.')+'</p>')+'</details>';
+}
+function workoutHistoryPage(){
+ const entries=db.logs.filter(l=>journeyDate(l?.date)&&l.date<=today()).slice().reverse().sort((a,b)=>b.date.localeCompare(a.date));
+ app.innerHTML='<section><h2>'+tr('Training history','تاریخچهٔ تمرین')+'</h2>'+(entries.length?entries.map(l=>'<article class="workout-calendar-card"><strong>'+workoutRowDate(l.date)+'</strong>'+workoutSavedDetails(l)+'</article>').join(''):'<p>'+tr('No saved sessions yet.','هنوز جلسه‌ای ثبت نشده.')+'</p>')+'<button type="button" onclick="go(\'Workout\')">'+tr('Back to daily workouts','بازگشت به تمرین روزانه')+'</button></section>';
+}
+function workoutMayStart(date){
+ if(date!==today()||session||entryMode==='dailyEquipment')return false;
+ const x=trainingSlots(0).find(x=>x.date===date);
+ if(!x||x.rest||x.done)return false;
+ return !db.logs.some(l=>l?.date===date);
+}
+function workoutStart(date=today()){
+ if(!workoutMayStart(date))return;
+ const loc=dailyLocation(),demo=workoutDemo(loc);
+ if(!demo){alert(tr('No compatible sample is available for this location or training style.','برای این محل یا سبک، نمونهٔ سازگار فعلاً آماده نیست.'));return;}
+ session={date,location:loc,equipment:demo.equipment,stage:0,exercise:0,sets:[],warm:{},start:Date.now(),weight:null,plan:demo.plan};
+ workout();
+}
+function workoutCalendarPage(){
+ if(entryMode==='dailyEquipment'){dailyEquipmentPage();return;}
+ const slots=trainingSlots(),range=workoutRowDate(slots[0].date)+' – '+workoutRowDate(slots.at(-1).date);
+ const list=slots.map(x=>{
+  const done=x.done, future=x.date>today(), state=done?'done':future?'locked':x.date<today()?'past':x.rest?'rest':'today';
+  const loc=state==='today'?dailyLocation():db.profile.trainingLocation||'full',demo=workoutDemo(loc);
+  const title=done?tr('Completed session','جلسهٔ انجام‌شده'):x.rest?tr('Recovery day','روز ریکاوری'):tr('Training day','روز تمرین');
+  const status=done?'':future?tr('Locked until scheduled day','قفل تا روز مقرر'):state==='today'?demo?tr('Sample available today','نمونهٔ امروز در دسترس است'):tr('No compatible sample','نمونهٔ سازگار آماده نیست'):state==='past'&&!x.rest?tr('No saved workout','تمرین ثبت نشده'):'';
+  const logged=db.logs.filter(l=>l.date===x.date);
+  const actual=logged.flatMap(l=>(l.sets||[]).filter(s=>!s.skipped).map(s=>s.exercise));
+  const muscles=done?workoutMusclePills(actual):state!=='past'&&!x.rest&&demo?workoutMusclePills(demo.plan):'';
+  const rest=x.rest&&!done?'<p class="tm-day-caption">'+tr('Rest or a gentle walk if you feel like it.','استراحت یا پیاده‌روی آرام، اگر مایل بودی.')+'</p>':'';
+  const start=state==='today'&&demo?'<button type="button" class="primary" onclick="start(\''+x.date+'\')">'+tr('Start workout','شروع تمرین')+'</button>':'';
+  return '<article class="workout-calendar-card '+state+'" data-date="'+x.date+'"><div class="day-slot '+state+'"><div class="day-date"><time datetime="'+x.date+'">'+workoutRowDate(x.date)+'</time></div><div class="day-info"><h3>'+title+'</h3><small>'+status+'</small>'+rest+muscles+'</div><div class="day-status">'+start+'</div></div>'+(done?db.logs.filter(l=>l.date===x.date).map(workoutSavedDetails).join(''):future&&!x.rest?workoutPreviewDetails(loc):'')+'</article>';
+ }).join('');
+ app.innerHTML='<section class="workout-calendar"><h2>'+tr('Daily workouts','تمرین روزانه')+'</h2><p>'+tr('Sample schedule until personalized training is connected.','تقویم نمونه تا وقتی برنامهٔ اختصاصی متصل شود.')+'</p>'+checkReminder()+dailyLocationCard()+'<aside class="tm-workout-sandbox"><div><b>'+tr('Try a gym session','تست جلسهٔ باشگاه')+'</b><small>'+tr('Try the buttons without saving to your history.','دکمه‌ها رو تست کن؛ چیزی وارد سابقه‌ات نمی‌شه.')+'</small><small id="tm-sandbox-status" role="status"></small></div><button type="button" onclick="startWorkoutSandbox()">'+tr('Start test','شروع تست')+'</button></aside><div class="workout-week"><button type="button" onclick="workoutWeekMove(-1)">'+tr('Previous','قبلی')+'</button><strong>'+range+'</strong><button type="button" onclick="workoutWeekMove(1)">'+tr('Next','بعدی')+'</button></div>'+list+'<button type="button" onclick="go(\'History\')">'+tr('Training history','تاریخچهٔ تمرین')+'</button></section>';
+}
+const tanfitNews=[]; // Optional app-owned announcements; no content until editorial entries exist.
+function workoutHomeNews(){
+ const items=tanfitNews.filter(x=>typeof x.title==='string'&&x.title.trim()&&typeof x.href==='string').map(x=>{
+  try{
+   const link=new URL(x.href,location.href);
+   if(!['http:','https:'].includes(link.protocol)||link.origin!==location.origin)return '';
+   return '<a class="workout-news" href="'+esc(link.href)+'">'+esc(x.title)+'</a>';
+  }catch{return '';}
+ }).filter(Boolean);
+ return items.length?'<aside class="workout-news-list" aria-label="'+tr('News','خبرها')+'">'+items.join('')+'</aside>':'';
+}
