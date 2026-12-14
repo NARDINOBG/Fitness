@@ -1,0 +1,84 @@
+#app .dash .dash-header{padding:9px clamp(12px,2.7vw,20px) 12px;gap:12px;box-sizing:border-box}
+#app .dash .dash-header>div{min-width:0;overflow-wrap:anywhere}#app .dash .dash-header h2{line-height:1.2}html[lang=fa] #app .dash .dash-header small{letter-spacing:normal}#app .dash .dash-avatar{margin:0;align-self:center}
+.tm-home-brand{font-size:.88rem;font-weight:750;color:#dcb470;letter-spacing:.26em}.tm-home-actions{display:grid;gap:9px;width:min(100%,370px);margin:14px auto}.tm-home-actions button{margin:0!important;text-align:center}.tm-home-actions .tm-train-cta{color:#e8ffe0;background:#193f36;border:1px solid #b9fc6b;min-height:55px;border-radius:14px;font-weight:750;box-shadow:0 0 12px #91ff6a46;animation:tm-glow 2.7s ease-in-out infinite}.tm-home-actions .tm-train-cta span{color:#b9fc6b;padding-inline-start:5px}@keyframes tm-glow{50%{box-shadow:0 0 19px #a3ff7a72}}@media(prefers-reduced-motion:reduce){.tm-home-actions .tm-train-cta{animation:none}}
+.tm-workout-sandbox{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #48827f;background:#183c37;padding:10px 12px;border-radius:12px;margin:10px 0}.tm-workout-sandbox small{display:block;color:#c6e6dd}.tm-workout-sandbox button{margin:0;color:#8cf7db;flex:none}
+.tm-muscle-pills{display:flex;flex-wrap:wrap;gap:4px 6px;margin:6px 0}.tm-muscle-pills span{display:inline-flex;gap:4px;align-items:center;border:1px solid #385e56;border-radius:8px;padding:2px 5px;color:#e0f7f0;background:#173733;font-size:.77rem;overflow-wrap:anywhere}.tm-muscle-pills img{border-radius:4px;display:block;width:23px;height:23px;object-fit:cover}.tm-day-caption{color:#f2fbf7!important;font-size:.85rem}
+.tm-muscle-overview{border:1px solid #366262;border-radius:13px;background:radial-gradient(ellipse at center,#173e41,#11282d);padding:8px;text-align:center}.tm-muscle-overview .tm-muscle-pills{justify-content:center}.tm-figures{display:flex;justify-content:center;gap:12px}.tm-figure{margin:0;width:min(45%,165px);font-size:.82rem}.tm-figure svg{display:block;width:100%;max-height:clamp(156px,28vh,260px)}.tm-figure figcaption,.tm-exercise-visual>small{color:#b2dad3}.tm-exercise-visual{margin-block:8px}
+@media(max-width:380px){.tm-muscle-pills img{width:18px;height:18px}.tm-workout-sandbox{padding:8px}.tm-workout-sandbox button{font-size:.81rem}}
+.tm-bench-diagram{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:7px}.tm-bench-diagram figure{margin:0;padding:5px;border:1px solid #386560;border-radius:8px;text-align:center;background:#123334}.tm-bench-diagram svg{display:block;width:100%;height:auto}.tm-bench-diagram figcaption{font-size:.8rem;color:#c2f6ec}.tm-exercise-visual .tm-breath{border-inline-start:2px solid #70ddca;padding-inline-start:7px;color:#c8f0e7}
+.tm-set-outline{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:5px;padding:0;list-style:none}.tm-set-outline li{border:1px solid #43655e;border-radius:8px;padding:4px 6px;line-height:1.4}.tm-set-outline small,.tm-set-outline strong{display:block;font-size:.79rem}.tm-set-outline li.current{border-color:#b6ef59}.tm-set-outline li.logged{color:#92ead0}.tm-locked-moves button{opacity:.48}
+.tm-anatomy-overview{display:grid;gap:8px}.tm-anatomy-view{margin:0;padding:7px;background:transparent;border:0}.tm-anatomy-view h4{margin:0 0 5px}.tm-anatomy-view>div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.tm-anatomy-view figure{width:clamp(78px,24vw,148px);margin:0}.tm-anatomy-view img{display:block;width:100%;height:auto;border-radius:8px}.tm-anatomy-view figcaption{font-size:.82rem;color:#cdf9f3;padding-block:3px}
+.tm-demo-frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-block:8px}.tm-demo-frames figure{min-width:0;margin:0;padding:0;background:#08262c;border:1px solid #386661;border-radius:9px;overflow:hidden}.tm-demo-frame{aspect-ratio:var(--tm-ratio,1);overflow:hidden;position:relative}.tm-demo-frame img{display:block;width:200%;max-width:none;height:auto;position:absolute;inset-inline-start:0}.tm-demo-right img{inset-inline-start:-100%}.tm-demo-frames figcaption{text-align:center;font-size:.81em;color:#d6f6f1;padding:4px}
+body.wp-in-session main>header{position:sticky;top:0;z-index:31;min-height:56px;height:56px;box-sizing:border-box;background:#081f20}
+body.wp-in-session main>header>.row>small{display:none}
+body.wp-in-session #nav.member-nav{top:56px}
+.wp-head-compact{display:flex;gap:9px;align-items:center}.wp-head-compact h2{margin:0}
+.wp-guide{padding:10px 12px;border:1px solid #486c5e;border-radius:10px;margin:9px 0;background:#153935}.wp-guide summary{cursor:pointer;color:#f0d38c;font-weight:700}.wp-guide button{margin:.5em 0 0;color:#efd28f}.wp-guide li{margin:.35em 0}.workout-player .wp-tap{display:block;width:min(100%,360px);margin:10px auto}
+.tm-anatomy-large{display:grid;grid-template-columns:repeat(var(--tm-columns),minmax(0,1fr));gap:7px;padding:8px}.tm-anatomy-large .tm-anatomy-view{display:contents}.tm-anatomy-large figure{width:100%;max-width:280px;margin:auto;min-width:0}.tm-anatomy-large figure img{width:100%;height:auto}.tm-anatomy-large figure figcaption strong,.tm-anatomy-large figure figcaption small{display:block;line-height:1.3}
+.workout-calendar-card.today{border-color:#a4eb85;box-shadow:0 0 0 1px #b6ef5935}.workout-calendar-card .tm-muscle-pills img{width:18px;height:18px}.workout-calendar-card.locked .tm-muscle-pills{opacity:.75}.workout-calendar-card .day-info h3:empty{display:none}
+body.wp-in-session main>header>h1{margin-inline-start:clamp(10px,2vw,18px)}
+#app .wp-photo-nav{display:grid;grid-template-columns:repeat(var(--wp-tiles),minmax(0,1fr));gap:clamp(2px,.8vw,7px);width:100%;padding:2px;overflow:visible}
+#app .wp-photo-nav button{height:auto;aspect-ratio:1/1;min-height:0;min-width:0;width:100%;padding:0;margin:0;border:1px solid #43635f;border-radius:7px;position:relative;overflow:hidden;background:#092a31;opacity:.72}
+#app .wp-photo-nav button.completed{border-color:#70c4af;opacity:1}
+#app .wp-photo-nav button.active,#app .wp-photo-nav button:focus-visible{opacity:1;border-color:#beff81;outline:1px solid #beff81;outline-offset:1px}
+#app .wp-photo-nav button img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+#app .wp-photo-nav button img.tm-tile-double{width:200%;max-width:none;position:absolute;inset:0 auto 0 0;object-position:left center}
+.tm-tile-fallback{color:#bcece4}
+.tm-demo-single{padding:0;margin:8px 0;background:#08262c;border:1px solid #386661;border-radius:9px;overflow:hidden}.tm-demo-single img{display:block;width:100%;height:auto;max-height:440px;object-fit:contain}
+@media(max-width:390px){#app .wp-photo-nav button{border-radius:4px}}
+/* Working sets: shared compact columns with set number at the left in either language. */
+.workout-player .wp-set-table{--wp-cols:24px minmax(0,1fr) minmax(0,.83fr) minmax(0,.93fr) minmax(76px,1.32fr);direction:ltr}
+.workout-player .wp-set-table.wp-set-body{--wp-cols:24px minmax(0,1fr) minmax(0,1fr) minmax(76px,1.32fr)}
+.workout-player .wp-set-head,.workout-player .wp-set-row{display:grid;grid-template-columns:var(--wp-cols);gap:5px;align-items:center;margin:0;padding:5px 0}
+.workout-player .wp-set-head{color:#e4efe8;font-size:clamp(.66rem,2.55vw,.89rem);text-align:center;line-height:1.18}
+.workout-player[dir=rtl] .wp-set-head span{direction:rtl}
+.workout-player .wp-set-row{border-top:1px solid #375b54;min-height:48px}
+.workout-player .wp-set-number,.workout-player .wp-set-actions{text-align:center}
+.workout-player .wp-set-row input{font-size:16px;text-align:center;min-width:0;width:100%;height:40px;padding:3px;margin:0;box-sizing:border-box}
+.workout-player .wp-set-row:not(.current) input{opacity:.7}
+.workout-player .wp-set-row.skipped input{opacity:.42}
+.workout-player .wp-set-row.current .wp-set-number,.workout-player .wp-set-check{color:#beff81;font-weight:700}
+.workout-player .wp-set-actions{min-width:0;display:grid;justify-items:stretch;gap:1px}
+.workout-player[dir=rtl] .wp-set-actions{direction:rtl}
+.workout-player .wp-set-actions button{margin:0;padding:4px 2px;font-size:clamp(.67rem,2.55vw,.88rem);line-height:1.3;min-height:30px;min-width:0}
+.workout-player .wp-set-actions .wp-set-skip{min-height:26px;border-color:transparent;background:transparent;color:#d4e3db}
+.wp-move-card .tm-exercise-visual{width:min(100%,420px);margin-inline:auto}
+.wp-move-card .tm-demo-single{width:min(100%,255px);margin-inline:auto}
+.wp-move-card .tm-demo-single img{max-height:205px}
+.workout-player .wp-set-row.skipped .wp-set-number{color:#a1b5af;opacity:.72}
+.workout-player .wp-set-actions .wp-set-done-off{opacity:.42;color:#d0ded8;box-shadow:none;border:1px solid #54726c;background:#17312f;cursor:default}
+.workout-player .wp-set-row.skipped .wp-set-done-off{opacity:.28}
+.workout-player .wp-set-actions .wp-set-undo{min-height:34px;color:#d9ff9e;background:#263f26;border:1px solid #9bc570}
+#app .wp-photo-nav button.omitted:not(.active):not(:focus-visible){opacity:.5}
+.workout-player .wp-set-with-tempo{--wp-cols:18px minmax(0,1fr) minmax(0,.67fr) minmax(0,.79fr) minmax(42px,.9fr) minmax(70px,1.26fr)}
+.workout-player .wp-set-body.wp-set-with-tempo{--wp-cols:24px minmax(0,1fr) minmax(0,1fr) minmax(42px,.9fr) minmax(72px,1.26fr)}
+.workout-player .wp-set-tempo{text-align:center;font-size:clamp(.65rem,2.7vw,.88rem);font-variant-numeric:tabular-nums;white-space:nowrap;color:#c5eddb}
+.workout-player .wp-set-row.skipped .wp-set-tempo{opacity:.48}
+.workout-player .wp-coach-table{--wp-cols:16px minmax(31px,1.16fr) minmax(24px,.62fr) minmax(33px,1fr) minmax(39px,1fr) minmax(20px,.55fr) minmax(37px,1.33fr);--wp-gap:clamp(2px,1vw,7px)}
+.workout-player .wp-coach-table.wp-set-body{--wp-cols:16px minmax(24px,.7fr) minmax(33px,1fr) minmax(40px,1fr) minmax(23px,.65fr) minmax(43px,1.33fr)}
+.workout-player .wp-coach-table .wp-set-head,.workout-player .wp-coach-table .wp-set-row{gap:var(--wp-gap)}
+.workout-player .wp-coach-table .wp-set-head{font-size:clamp(.57rem,2.05vw,.82rem)}
+.workout-player .wp-coach-table .wp-set-row{min-height:68px}
+.wp-coach-table .wp-set-reps,.wp-coach-table .wp-set-system,.wp-coach-table .wp-set-rest{text-align:center;line-height:1.25;min-width:0;font-size:clamp(.62rem,2.25vw,.88rem);overflow-wrap:anywhere}
+.wp-coach-table .wp-set-system{color:#dbe4d6}
+.wp-coach-table .wp-set-reps small{display:block;font-size:.77em;white-space:nowrap}
+.wp-coach-table .wp-set-rest small{font-size:.82em;margin-inline-start:2px}
+.wp-coach-table .wp-set-row.skipped :is(.wp-set-reps,.wp-set-system,.wp-set-rest){opacity:.48}
+.workout-player .wp-coach-table .wp-set-actions button{font-size:clamp(.56rem,2.1vw,.84rem);padding-inline:1px;overflow-wrap:anywhere}
+.workout-player .wp-coach-table .wp-set-done[data-rest-lock]{opacity:.45}
+.workout-player .wp-scrollable .wp-set-head{margin-inline-end:15px}
+.workout-player .wp-scrollable .wp-set-viewport{position:relative;padding-inline-end:15px}
+.wp-scrollable .wp-set-scroll{max-height:272px;overflow-y:auto;scrollbar-width:none;overscroll-behavior-y:contain}
+.wp-scrollable .wp-set-scroll::-webkit-scrollbar{display:none}
+#app .workout-player .wp-set-rail{position:absolute;inset:0 0 0 auto;width:11px;height:100%;margin:0;padding:0;writing-mode:vertical-lr;direction:ltr;appearance:none;-webkit-appearance:none;border:1px solid #4e7465;border-radius:9px;background:#152f2a;cursor:ns-resize}
+.wp-set-rail::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:9px;height:30px;border-radius:6px;background:#b6ef59}
+.wp-set-rail::-moz-range-thumb{border:0;width:9px;height:30px;border-radius:6px;background:#b6ef59}
+.workout-player .wp-coach-table{--wp-cols:20px minmax(35px,1.12fr) minmax(33px,.9fr) minmax(42px,1fr) minmax(24px,.56fr) minmax(47px,1.38fr)}
+.workout-player .wp-coach-table.wp-set-body{--wp-cols:20px minmax(40px,1fr) minmax(44px,1fr) minmax(27px,.68fr) minmax(52px,1.5fr)}
+.wp-coach-table .wp-set-reps small{white-space:normal}
+.workout-player #wp-clock{position:sticky;top:var(--wp-rest-top,124px);z-index:8;box-shadow:0 3px 10px #081f2080}
+.workout-player #wp-skip-dialog{box-sizing:border-box;width:min(390px,calc(100% - 32px));max-height:90dvh;padding:16px;border:1px solid #6c9080;border-radius:14px;background:#102d28;color:#f5faf5;box-shadow:0 15px 40px #0009}
+#wp-skip-dialog::backdrop{background:#061815b8}
+#wp-skip-dialog h3{margin:0}
+#wp-skip-dialog select{width:100%;min-height:42px;margin:5px 0 14px}
+#wp-skip-dialog .wp-actions{justify-content:flex-end}
