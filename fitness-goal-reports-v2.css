@@ -1,0 +1,10 @@
+#app .dash .bmi-preview{margin-top:0}#app .bmi-preview h3{color:#e2bc78}
+#app .goal-reports{--accent:#b6ef59}.goal-reports-head{display:flex;justify-content:space-between;gap:8px;align-items:center}.goal-reports-head h3{margin:0}
+#app .goal-reports button{flex:0 0 auto;border-radius:8px;padding:5px 9px;font-size:.8em;margin:4px 0;min-height:32px}
+.goal-mini{display:grid;grid-template-columns:minmax(0,1fr) minmax(68px,29%);direction:ltr;align-items:center;gap:8px;border-top:1px solid #365c53;padding:9px 0;min-width:0}.goal-mini:first-of-type{margin-top:8px}
+.goal-mini-copy{text-align:left;min-width:0}.goal-mini-copy h4{margin:0 0 2px;color:#edf9f3;font-size:1em}.goal-mini-copy small{display:block;color:#b6d4c9;line-height:1.4}.goal-mini-info{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0}.goal-spark{width:100%;height:auto;max-width:126px;max-height:34px;overflow:visible}.goal-spark path{fill:none;stroke:var(--goal-trend);stroke-width:1.6}.goal-spark circle{fill:var(--goal-trend)}
+.goal-ring{display:grid;place-items:center;width:50px;height:50px;position:relative;color:var(--goal-ring)}.goal-ring svg{position:absolute;width:100%;height:100%;inset:0}.goal-ring circle{fill:none;stroke-width:3.3}.goal-ring strong{position:relative;font-size:.84em;white-space:nowrap}.goal-change{color:#ccebdc;font-size:.82em;text-align:center;line-height:1.2}.goal-practice-list{margin-block:4px}.goal-check{scroll-margin-top:72px}.goal-check-score{margin-top:6px}.goal-check-mobility{margin-top:9px!important}.goal-check-model{border:1px solid #416761;border-radius:8px;margin:10px 0 0;padding:6px 9px}.goal-check-model .check-toggle{display:flex;gap:8px;align-items:center;font-size:.88em;padding-block:3px}.goal-check-model .check-toggle input{width:19px;min-height:19px;accent-color:#6cf4ce}
+#app .goal-reports .goal-mini{padding:12px 15px;gap:12px}
+#app .goal-reports .goal-mini-copy h4{margin-block-end:5px}
+#app .goal-reports .goal-mini-copy small{line-height:1.55}
+@media(max-width:380px){#app .goal-reports .goal-mini{padding:11px 12px;gap:9px}}
