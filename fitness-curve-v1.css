@@ -1,0 +1,4 @@
+.jy-route-dates{display:flex;justify-content:space-between;gap:5px;direction:ltr;margin-top:6px}
+.jy-route-dates>div{flex:1;min-width:0;border-radius:9px;border:1px solid #305653;background:#132f2e;padding:7px 8px;font-size:.82em;line-height:1.35;overflow-wrap:anywhere}
+.jy[dir=rtl] .jy-route-dates>div{direction:rtl}.jy-route-dates .jy-route-start small{color:#6cf4ce}.jy-route-dates .jy-route-check small,.jy .jy-legend .jy-review-legend i{color:#8cdbff}.jy-route-dates .jy-route-end small{color:#ffcf80}.jy-route-dates strong{display:block}
+.jy .jy-curved svg circle[data-road-marker=check]{filter:drop-shadow(0 0 3px #8cdbff)}
