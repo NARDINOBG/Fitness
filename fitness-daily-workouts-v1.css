@@ -1,0 +1,6 @@
+.workout-week{display:flex;align-items:center;justify-content:space-between;gap:.45rem;margin:.8rem 0}.workout-week strong{text-align:center}.workout-week button{min-width:3.7rem}
+.workout-calendar-card{margin:.5rem 0;padding:0 .65rem .25rem;border:1px solid #3b665f;border-radius:12px;background:#173633}
+.workout-calendar-card .day-slot{margin:0;border:0;background:none;min-width:0;padding:.45rem .1rem;grid-template-columns:minmax(72px,.7fr) minmax(0,1fr) auto}
+.workout-calendar-card .day-date{padding:.15rem;min-width:0}.workout-calendar-card .day-date time{font-size:.78rem;line-height:1.35;overflow-wrap:anywhere}.workout-calendar-card .day-info h3{margin:.1rem 0;font-size:.92rem}.workout-calendar-card .day-status button{width:auto;margin:0}
+.workout-read-only{margin:.15rem 0 .6rem;padding:.15rem .35rem;color:#c9e1d8}.workout-read-only summary{cursor:pointer;color:#b7ed63}.workout-read-only li{margin:.3rem 0;overflow-wrap:anywhere}
+.workout-news-list{display:flex;flex-wrap:wrap;justify-content:center;gap:.55rem;margin:1rem 0}.workout-news{display:block;background:#244744;border:1px solid #416660;border-radius:.65rem;padding:.75rem;color:#e5f0e9}
