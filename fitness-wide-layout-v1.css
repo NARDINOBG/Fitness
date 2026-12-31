@@ -30,3 +30,11 @@
  .nut-option,.nut-option:has(input){padding:12px}
  .nut-option:has(input){padding-top:24px}
 }
+
+/* Matching rounded navigation and content frames. */
+#nav.member-nav{border-radius:16px;border:1px solid #31534c;padding:6px 5px;box-sizing:border-box;box-shadow:0 5px 12px #04181844}
+#nav.member-nav button{border-radius:9px}
+#app>.wizard,#app .tracking,#app .workout-player{border-radius:16px;box-sizing:border-box}
+@media(min-width:1024px){main{max-width:1320px;margin-inline:auto}}
+@media(min-width:1600px){main{max-width:1480px;margin-inline:auto}}
+@media(min-width:700px) and (orientation:landscape), (min-width:1024px){#nav.member-nav{padding:8px 10px}#app>.wizard,#app .tracking,#app .workout-player,#app .workout-calendar,#app .dash{width:100%;max-width:none;margin-inline:0}}
