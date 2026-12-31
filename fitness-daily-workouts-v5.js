@@ -60,6 +60,13 @@ function workoutStart(date=today()){
  session={date,location:loc,equipment:demo.equipment,stage:0,exercise:0,sets:[],warm:{},start:Date.now(),weight:null,plan:demo.plan};
  workout();
 }
+function workoutTodayPerformance(){
+ const logs=db.logs.filter(l=>l?.date===today()&&!l.previewOnly&&wpSessionPerformed(l));
+ const rows=logs.flatMap(l=>Array.isArray(l.sets)?l.sets.filter(Boolean):[]);
+ const done=rows.filter(r=>!r.skipped).length,skipped=rows.filter(r=>r.skipped).length;
+ const t=tr;
+ return '<aside class="workout-today-performance" dir="'+t('ltr','rtl')+'" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;padding:9px 12px;border:1px solid #42685a;border-radius:12px;background:#153932"><b style="font-size:12px;color:#e0bd78">'+t('Today’s training','عملکرد تمرین امروز')+'</b><span style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;font-size:11px"><span><b style="color:#b6ef59">'+logs.length+'</b> '+t('sessions','جلسه')+'</span><span><b style="color:#b6ef59">'+done+'</b> '+t('sets completed','ست انجام‌شده')+'</span>'+(skipped?'<span><b style="color:#ffad82">'+skipped+'</b> '+t('skipped sets','ست ردشده')+'</span>':'')+'</span></aside>';
+}
 function workoutCalendarPage(){
  document.body.classList.remove('wp-in-session');
  if(entryMode==='dailyEquipment'){dailyEquipmentPage();return;}
@@ -76,7 +83,7 @@ function workoutCalendarPage(){
   const start=state==='today'&&demo&&!session?'<button type="button" class="primary" onclick="start(\''+x.date+'\')">'+tr('Start workout','شروع تمرین')+'</button>':'';
   return '<article class="workout-calendar-card '+state+'" data-date="'+x.date+'"><div class="day-slot '+state+'"><div class="day-date"><time datetime="'+x.date+'">'+workoutRowDate(x.date)+'</time></div><div class="day-info"><h3>'+title+'</h3><small>'+status+'</small>'+rest+muscles+'</div><div class="day-status">'+start+'</div></div>'+(logged.length?logged.map(workoutSavedDetails).join(''):future&&!x.rest?workoutPreviewDetails(loc):'')+'</article>';
  }).join('');
- app.innerHTML='<section class="workout-calendar"><h2>'+tr('Daily workouts','تمرین روزانه')+'</h2><p>'+tr('Sample schedule until personalized training is connected.','تقویم نمونه تا وقتی برنامهٔ اختصاصی متصل شود.')+'</p>'+checkReminder()+dailyLocationCard()+(session?'<aside class="tm-workout-sandbox"><b>'+tr('Session in progress','جلسه در حال انجام')+'</b><button type="button" onclick="workout()">'+tr('Resume','ادامهٔ جلسه')+'</button></aside>':'<aside class="tm-workout-sandbox"><div><b>'+tr('Try a gym session','تست جلسهٔ باشگاه')+'</b><small>'+tr('Try the buttons without saving to your history.','دکمه‌ها رو تست کن؛ چیزی وارد سابقه‌ات نمی‌شه.')+'</small><small id="tm-sandbox-status" role="status"></small></div><button type="button" onclick="startWorkoutSandbox()">'+tr('Start test','شروع تست')+'</button></aside>')+'<div class="workout-week"><button type="button" onclick="workoutWeekMove(-1)">'+tr('Previous','قبلی')+'</button><strong>'+range+'</strong><button type="button" onclick="workoutWeekMove(1)">'+tr('Next','بعدی')+'</button></div>'+list+'<button type="button" onclick="go(\'History\')">'+tr('Training history','تاریخچهٔ تمرین')+'</button></section>';
+ app.innerHTML='<section class="workout-calendar"><h2>'+tr('Daily workouts','تمرین روزانه')+'</h2><p>'+tr('Sample schedule until personalized training is connected.','تقویم نمونه تا وقتی برنامهٔ اختصاصی متصل شود.')+'</p>'+checkReminder()+dailyLocationCard()+workoutTodayPerformance()+(session?'<aside class="tm-workout-sandbox"><b>'+tr('Session in progress','جلسه در حال انجام')+'</b><button type="button" onclick="workout()">'+tr('Resume','ادامهٔ جلسه')+'</button></aside>':'<aside class="tm-workout-sandbox"><div><b>'+tr('Try a gym session','تست جلسهٔ باشگاه')+'</b><small>'+tr('Try the buttons without saving to your history.','دکمه‌ها رو تست کن؛ چیزی وارد سابقه‌ات نمی‌شه.')+'</small><small id="tm-sandbox-status" role="status"></small></div><button type="button" onclick="startWorkoutSandbox()">'+tr('Start test','شروع تست')+'</button></aside>')+'<div class="workout-week"><button type="button" onclick="workoutWeekMove(-1)">'+tr('Previous','قبلی')+'</button><strong>'+range+'</strong><button type="button" onclick="workoutWeekMove(1)">'+tr('Next','بعدی')+'</button></div>'+list+'<button type="button" onclick="go(\'History\')">'+tr('Training history','تاریخچهٔ تمرین')+'</button></section>';
 }
 const tanfitNews=[]; // Optional app-owned announcements; no content until editorial entries exist.
 function workoutHomeNews(){
