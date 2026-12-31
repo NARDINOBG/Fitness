@@ -218,9 +218,16 @@ function checkAdjust(el){
  range.disabled=!toggle.checked;row.querySelector('output').textContent=toggle.checked?trackFormat(Number(range.value))+'%':'—';
 }
 function nutPendingPostWorkout(d){const t=tr,row=db.daily[d]||{},links=[];if(dashNum(row.water)===null)links.push([t('Daily water','آب روزانه'),"openWaterLog(checkDate)"]);if(nutritionAssigned(d)&&!row.nutritionLog)links.push([t('Daily nutrition','تغذیه روزانه'),"openCheckin(checkDate,'nutrition')"]);if(goalMeasurementsNeeded(d))links.push([t('Measurements & sizes','اندازه‌ها و سایزها'),"openGoalCheckin(checkDate)"]);if(goalValues().includes('Mobility')&&d>=mobilityDue(d)&&!mobilityDates(d).includes(d))links.push([t('Mobility review','ارزیابی انعطاف'),"openGoalCheckin(checkDate)"]);return links.length?'<article class="track-card"><h3>'+t('Pending entries','ثبت‌های باقی‌مانده')+'</h3><small>'+t('For better progress assessment, complete the required records at their scheduled times.','برای نتیجه‌گیری بهتر، ثبت این موارد در موعد مشخص الزامی است.')+'</small><div class="check-actions">'+links.map(([label,action])=>'<button type="button" onclick="'+action+'">'+label+'</button>').join('')+'</div></article>':'';}
+function mobilityCheckinPage(date){
+ const t=tr,row=db.daily[date]||{};
+ app.innerHTML='<section class="tracking checkin" dir="'+t('ltr','rtl')+'"><div class="track-top"><div><h2>'+t('Mobility range','دامنهٔ حرکتی')+'</h2><small>'+trackDateLabel(date)+'</small></div>'+routineCheckDateInput(date)+'</div><form onsubmit="event.preventDefault();mobilityOnlySave(this,checkDate)">'+mobilitySection(row,date,true)+'<div class="check-actions"><button type="submit" class="primary">'+t('Save','ذخیره')+'</button><button type="button" onclick="fitnessReturn(\'Tracking\')">'+t('Back','بازگشت')+'</button></div></form></section>';
+}
+function mobilityOnlySave(form,date){
+ if(!checkValidDate(date)||date!==todayISO())return;const row={...(db.daily[date]||{})};if(date<mobilityDue(date)&&!mobilityHasEntry(row.goalCheck))return;mobilitySubmit(form,row,date,true);db.daily[date]=row;if(save())fitnessReturn('Tracking');
+}
 function checkinPage(){
  if(!checkValidDate(checkDate))checkDate=checkPending()[0]||todayISO();
- const mode=routineModes.includes(routineMode)?routineMode:'workout',d=checkDate,row=db.daily[d]||{},t=tr,meals=checkMeals(d);if(mode==='water'){openWaterLog(d);return}if(mode==='nutrition'){nutritionCheckinPage(d);return}if(mode==='workout'){workoutReportPage(d);return}
+ const mode=routineModes.includes(routineMode)?routineMode:'workout',d=checkDate,row=db.daily[d]||{},t=tr,meals=checkMeals(d);if(mode==='water'){openWaterLog(d);return}if(mode==='nutrition'){nutritionCheckinPage(d);return}if(mode==='workout'){workoutReportPage(d);return}if(mode==='mobility'){mobilityCheckinPage(d);return}
  const glasses=t('glasses','لیوان'),dir=t('ltr','rtl'),logged=db.logs.some(x=>x.date===d&&wpSessionPerformed(x));
  const workout=mode==='workout'||mode==='all',dailyWater=mode==='water'||mode==='all',nutrition=false,recovery=mode==='recovery'||mode==='all';
  const title={goals:t('Goals · daily record','هدف‌ها · ثبت روزانه'),workout:t('Post-workout check-in','ثبت بعد از تمرین'),water:t('Daily water','مصرف آب روزانه'),nutrition:t('Meal plan adherence','رعایت برنامهٔ غذایی'),recovery:t('Sleep and rest','خواب و استراحت'),all:t('Daily check-in','ثبت روزانه')}[mode];

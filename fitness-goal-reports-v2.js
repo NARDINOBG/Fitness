@@ -186,59 +186,133 @@ function goalBodyMeasurementFields(row,date){
  return '<article class="track-card goal-measurement-date"><h3>'+label+'</h3><div class="goal-measurement-meta"><div><small>'+t('Entry date','تاریخ ثبت')+'</small><b>'+trackDateLabel(date)+'</b></div><div><small>'+status.label+'</small><b>'+trackDateLabel(status.due)+'</b></div></div>'+(enabled?'':'<small class="goal-lock-label">'+(date!==todayISO()?t('Past records are read-only.','تاریخ‌های گذشته فقط برای مشاهده‌اند.'):t('Available on the measurement date.','در موعد اندازه‌گیری فعال می‌شود.'))+'</small>')+'<fieldset class="track-fields goal-size-fields" '+(enabled?'':'disabled')+'>'+fields.map(x=>goalCommonInput(x,row,true)).join('')+'</fieldset></article>';
 }
 // Original schematic figures: reference positions illustrate the scale; they are not clinical norms.
-const mobilityTests=[
- {id:'shoulder',en:'Arm raise forward',fa:'بالا آوردن دست از جلو',max:180,parts:['Neck','Shoulders','Chest','Upper arms','Elbows','Upper back','Mid back'],instruction:['Standing or seated, raise the relaxed arm forward only within a comfortable range.','نشسته یا ایستاده، دست را از جلو فقط تا دامنهٔ راحت بالا بیاور.'],art:'shoulder'},
- {id:'leg',en:'Seated knee extension',fa:'بالا آوردن پا در حالت نشسته',max:90,parts:['Hips / pelvis','Thighs','Knees','Ankles','Feet','Lower back'],instruction:['Sit securely, gently straighten one knee as far as comfortable, then lower it.','روی صندلی ثابت بنشین؛ یک زانو را فقط تا دامنهٔ راحت صاف کن و آرام پایین بیاور.'],art:'leg'},
- {id:'side',en:'Side bend',fa:'خم شدن آرام به پهلو',max:30,parts:['Neck','Upper back','Mid back','Lower back','Hips / pelvis','Abdomen'],instruction:['Stand steadily near support; gently bend to each side without twisting.','کنار تکیه‌گاه بایست؛ بدون پیچاندن تنه، آرام به هر سمت و فقط تا دامنهٔ راحت خم شو.'],art:'side'}
+/* References: Veterans Affairs Canada active joint ROM, Charts 2, 4, 5;
+   https://www.veterans.gc.ca/en/mental-and-physical-health/physical-health-and-wellness/compensation-illness-or-injury/disability-benefits/table-disabilities/chapter-17-musculoskeletal-impairment
+   CDC age/sex variation: https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html
+   Ref = reference angle, max = UI recording limit, not a training target. */
+const mobilityRegions=[
+ ['trunk','Trunk','تنه'],['neck','Neck','گردن'],['shoulder','Shoulders','شانه‌ها'],['arm','Elbows, forearms and wrists','آرنج، ساعد و مچ دست'],['hip','Hips and knees','لگن و زانوها'],['ankle','Ankles and feet','مچ پا و کف پا'],['hand','Hands and fingers','دست و انگشتان']
 ];
+const mobilityParts={trunk:['Neck','Upper back','Mid back','Lower back','Hips / pelvis','Abdomen'],neck:['Neck','Upper back'],shoulder:['Neck','Shoulders','Chest','Upper arms','Elbows','Upper back','Mid back'],arm:['Upper arms','Elbows','Wrists','Hands / fingers'],hip:['Hips / pelvis','Thighs','Knees','Lower back'],ankle:['Knees','Ankles','Feet'],hand:['Wrists','Hands / fingers']};
+const mobilityTests=[
+ ['trunkForward','trunk','Forward bend','خم شدن به جلو',90,120,'C','trunkF','Stand with feet together and arms relaxed alongside the body. Bend forward comfortably; do not force.','با دو پای کنار هم و دست‌های کنار بدن بایست؛ آرام و فقط تا دامنهٔ راحت به جلو خم شو.'],
+ ['trunkBack','trunk','Backward bend','خم شدن به عقب',30,45,'C','trunkB','Stand steadily near support, feet together. Lean back gently without forcing.','کنار تکیه‌گاه با دو پای کنار هم بایست؛ آرام و بدون فشار کمی به عقب خم شو.'],
+ ['side','trunk','Side bend','خم شدن به پهلو',35,45,'LR','side','Feet together, arms at sides, pelvis steady. Bend to either side without twisting.','دو پا کنار هم، دست‌ها کنار بدن و لگن ثابت؛ بدون چرخاندن تنه به چپ و راست خم شو.'],
+ ['trunkRotate','trunk','Trunk rotation','چرخش تنه',35,60,'LR','rotate','Sit upright and keep the pelvis fixed; gently turn the trunk.','صاف بنشین، لگن را ثابت نگه دار و تنه را آرام بچرخان.'],
+ ['neckForward','neck','Neck flexion','خم کردن گردن به جلو',60,75,'C','neckF','Sit upright and gently lower the chin, stopping before discomfort.','صاف بنشین و چانه را بدون فشار پایین بیاور.'],
+ ['neckBack','neck','Neck extension','خم کردن گردن به عقب',60,75,'C','neckB','Sit upright and gently look upward only if comfortable. Skip if dizzy.','صاف بنشین و فقط تا دامنهٔ راحت به بالا نگاه کن؛ در صورت سرگیجه انجام نده.'],
+ ['neckSide','neck','Neck side bend','خم کردن گردن به پهلو',45,60,'LR','neckSide','Keep shoulders level and gently tilt the head.','شانه‌ها ثابت؛ سر را آرام به هر طرف متمایل کن.'],
+ ['neckRotate','neck','Neck rotation','چرخش گردن',70,90,'LR','rotate','Keep shoulders fixed; slowly turn the head to each side.','شانه‌ها ثابت؛ سر را آرام به هر طرف بچرخان.'],
+ ['shoulder','shoulder','Arm raise forward','بالا آوردن دست از جلو',170,180,'LR','shoulderF','Arm straight down is 0°. Raise it forward with elbow comfortably straight; 90° is level, 180° above the head.','دست کنار بدن و رو به پایین صفر درجه است؛ دست را آرام از جلو بالا بیاور. افقی ۹۰ و بالای سر ۱۸۰ درجه است.'],
+ ['shoulderAbd','shoulder','Arm raise to the side','بالا آوردن دست از پهلو',180,180,'LR','shoulderF','Raise the arm sideways from the body, without leaning or forcing.','دست را از کنار بدن، بدون کج کردن تنه و فشار، بالا بیاور.'],
+ ['shoulderExt','shoulder','Arm raise backward','بردن دست به عقب',30,45,'LR','shoulderB','Keep the torso still and gently move the straight arm backward.','تنه را ثابت نگه دار و دست را آرام به عقب ببر.'],
+ ['shoulderAdd','shoulder','Arm toward the body','نزدیک کردن دست به بدن',45,60,'LR','limb','Move the arm gently across the body without twisting.','دست را آرام از کنار بدن به سمت خط وسط حرکت بده؛ تنه ثابت بماند.'],
+ ['shoulderER','shoulder','Shoulder outward rotation','چرخش خارجی شانه',90,100,'LR','rotate','Keep the upper arm supported and elbow bent; rotate outward without forcing.','بازو تکیه‌دار و آرنج خم؛ شانه را آرام به بیرون بچرخان.'],
+ ['shoulderIR','shoulder','Shoulder inward rotation','چرخش داخلی شانه',90,100,'LR','rotate','Keep the upper arm supported and elbow bent; rotate inward gently.','بازو تکیه‌دار و آرنج خم؛ شانه را آرام به داخل بچرخان.'],
+ ['elbowFlex','arm','Elbow flexion','خم کردن آرنج',140,160,'LR','elbow','Keep the upper arm still and gently bend the elbow.','بازو ثابت؛ آرنج را آرام خم کن.'],
+ ['elbowExtend','arm','Straighten bent elbow','صاف کردن آرنج خم‌شده',90,90,'LR','elbow','Start at a right angle and straighten comfortably. This measures the movement from bent to straight, not hyperextension.','از آرنج ۹۰ درجه شروع کن و فقط تا حالت صاف باز کن؛ بیش از صاف شدن فشار وارد نکن.'],
+ ['forearmPro','arm','Forearm pronation','چرخاندن کف دست به پایین',80,90,'LR','rotate','Keep elbow beside the body, bent 90°, and turn palm downward.','آرنج کنار بدن و ۹۰ درجه خم؛ کف دست را از حالت خنثی به پایین بچرخان.'],
+ ['forearmSup','arm','Forearm supination','چرخاندن کف دست به بالا',80,100,'LR','rotate','Keep elbow beside the body, bent 90°, and turn palm upward.','آرنج کنار بدن و ۹۰ درجه خم؛ کف دست را از حالت خنثی به بالا بچرخان.'],
+ ['wristFlex','arm','Wrist flexion','خم کردن مچ دست',70,90,'LR','wrist','Support the forearm and bend the wrist gently downward.','ساعد را تکیه بده و مچ را آرام به پایین خم کن.'],
+ ['wristExtend','arm','Wrist extension','باز کردن مچ دست',60,80,'LR','wrist','Support the forearm and move the wrist gently upward.','ساعد را تکیه بده و مچ را آرام به بالا ببر.'],
+ ['wristRadial','arm','Wrist thumb-side movement','حرکت مچ به سمت شست',20,30,'LR','wrist','Keep the forearm supported; move the hand toward the thumb.','ساعد ثابت؛ دست را به سمت شست حرکت بده.'],
+ ['wristUlnar','arm','Wrist little-finger-side movement','حرکت مچ به سمت انگشت کوچک',30,45,'LR','wrist','Keep the forearm supported; move the hand toward the little finger.','ساعد ثابت؛ دست را به سمت انگشت کوچک حرکت بده.'],
+ ['hipFlex','hip','Hip flexion','خم کردن مفصل ران',120,150,'LR','hip','Lie on the back, raise a bent knee only within a comfortable range.','طاق‌باز، زانوی خم را فقط تا دامنهٔ راحت به سمت تنه بالا بیاور.'],
+ ['hipExtend','hip','Hip extension','بردن ران به عقب',30,40,'LR','limb','Stand with support; move the leg backward without arching the back.','کنار تکیه‌گاه بایست و پا را بدون قوس دادن کمر آرام به عقب ببر.'],
+ ['hipAbd','hip','Hip abduction','باز کردن ران به پهلو',40,60,'LR','limb','Stand steadily with support and move the leg sideways.','با تکیه‌گاه ثابت بایست و پا را آرام به پهلو باز کن.'],
+ ['hipAdd','hip','Hip adduction','نزدیک کردن ران به داخل',20,35,'LR','limb','Lie comfortably and move the leg toward the midline without forcing.','راحت دراز بکش و پا را آرام به سمت خط وسط بیاور.'],
+ ['hipIR','hip','Hip inward rotation','چرخش داخلی ران',30,45,'LR','rotate','Sit with thigh supported. Gently rotate the lower leg outward, keeping thigh still.','نشسته، ران ثابت؛ ساق را آرام به بیرون حرکت بده تا ران به داخل بچرخد.'],
+ ['hipER','hip','Hip outward rotation','چرخش خارجی ران',45,60,'LR','rotate','Sit with thigh supported. Gently rotate the lower leg inward, keeping thigh still.','نشسته، ران ثابت؛ ساق را آرام به داخل حرکت بده تا ران به بیرون بچرخد.'],
+ ['kneeFlex','hip','Knee flexion','خم کردن زانو',130,150,'LR','knee','Sit or lie with support and bend the knee comfortably.','نشسته یا درازکش با تکیه‌گاه، زانو را آرام خم کن.'],
+ ['leg','hip','Straighten seated knee','صاف کردن زانو در حالت نشسته',90,90,'LR','kneeExtend','Sitting, start with knee bent 90° and straighten only as comfortable. This measures excursion to straight.','روی صندلی ثابت، از زانوی خم ۹۰ درجه شروع کن و تا حالت صاف باز کن؛ نه بیش از آن.'],
+ ['ankleDorsi','ankle','Ankle upward bend','بالا آوردن پنجه پا',25,35,'LR','ankle','Seated with leg supported, lift toes toward shin gently.','نشسته با پای تکیه‌دار، پنجه را آرام به سمت ساق بالا بیاور.'],
+ ['anklePlantar','ankle','Ankle downward bend','پایین بردن پنجه پا',40,60,'LR','ankle','Seated, point toes gently down from neutral.','نشسته، پنجه را از حالت خنثی آرام پایین ببر.'],
+ ['ankleIn','ankle','Foot inward tilt','چرخش کف پا به داخل',30,45,'LR','rotate','Seated, gently tilt sole inward without weight on foot.','نشسته و بدون فشار وزن، کف پا را آرام به داخل بچرخان.'],
+ ['ankleOut','ankle','Foot outward tilt','چرخش کف پا به بیرون',20,30,'LR','rotate','Seated, gently tilt sole outward without weight on foot.','نشسته و بدون فشار وزن، کف پا را آرام به بیرون بچرخان.'],
+ ['fingerFlex','hand','Middle finger joint flexion','خم کردن بند میانی انگشت دست',100,120,'LR','wrist','Support the hand and gently bend the middle joint of the middle finger.','دست را تکیه بده و بند میانی انگشت وسط را آرام خم کن.'],
+ ['thumbFlex','hand','Thumb end joint flexion','خم کردن بند انتهایی شست',90,100,'LR','wrist','Gently bend the end joint of the thumb, without pulling it.','بند انتهایی شست را آرام خم کن، بدون کشیدن با دست دیگر.']
+].map(([id,region,en,fa,ref,max,sides,art,instructionEn,instructionFa])=>({id,region,en,fa,ref,max,sides:[...sides],art,parts:mobilityParts[region],instruction:[instructionEn,instructionFa]}));
+const mobilityLegacyMax={shoulder:180,leg:90,side:30};
 function mobilityArt(test){
- const common='<rect x="1" y="1" width="252" height="137" rx="12" fill="#102d2c" stroke="#345c51"/>';
- const head=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="9" fill="#b2d3c9"/>';
- const body=(p,opacity=1,color='#b2d3c9',width=8)=>'<path d="'+p+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="'+opacity+'"/>';
- const arc=(p)=>'<path d="'+p+'" fill="none" stroke="#b6ef59" stroke-dasharray="3 4" stroke-width="1.8"/>';
+ const t=tr,head=(x,y,color='#b2d3c9')=>'<circle cx="'+x+'" cy="'+y+'" r="7" fill="'+color+'"/>',body=(p,color='#b2d3c9',opacity=1,width=6)=>'<path d="'+p+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="'+opacity+'"/>',rot=(x,y,a,svg)=>'<g transform="rotate('+a+' '+x+' '+y+')">'+svg+'</g>',lab=(x,y,n)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle">'+trackFormat(n)+'°</text>',arc=(p)=>'<path d="'+p+'" fill="none" stroke="#b6ef59" stroke-dasharray="3 4" stroke-width="1.3"/>';
  let art='',labels='';
- if(test.art==='shoulder'){
-  art=head(108,23)+body('M108 36L108 82M108 82L90 118M108 82L125 118M108 39L86 72')+body('M108 42L132 83',.30,'#b6ef59',7)+body('M108 42L172 42',.60,'#b6ef59',7)+body('M108 42L108 6',1,'#b6ef59',7)+arc('M135 82Q189 45 124 8');
-  labels='<text x="140" y="100">0°</text><text x="178" y="39">90°</text><text x="120" y="12">180°</text>';
- }else if(test.art==='leg'){
-  art='<path d="M70 52V89H130M82 89V124M119 89V124" stroke="#668b82" stroke-width="5" fill="none"/>'+head(100,26)+body('M100 38L100 77L150 78M100 46L124 72')+body('M150 78L150 118',.4,'#b6ef59',7)+body('M150 78L179 103',.65,'#b6ef59',7)+body('M150 78L210 78',1,'#b6ef59',7)+arc('M150 112Q192 110 195 78');
-  labels='<text x="158" y="127">0°</text><text x="198" y="69">90°</text>';
+ if(['trunkF','trunkB','side'].includes(test.art)){
+  const hx=115,hy=76,lower=body('M112 76L112 121L105 126M118 76L118 121L125 126'),torso=(color,opacity=1)=>head(115,25,color)+body('M115 36L115 76M110 38L107 66M120 38L123 66',color,opacity,6),sign=test.art==='trunkB'?-1:1;
+  art=lower+torso('#b2d3c9');
+  if(test.art==='side'){art+=rot(hx,hy,-test.ref,torso('#b6ef59',.7))+rot(hx,hy,test.ref,torso('#b6ef59',.7));labels=lab(66,36,test.ref)+lab(115,14,0)+lab(165,36,test.ref);}
+  else{const mid=test.art==='trunkF'?45:15;art+=rot(hx,hy,mid*sign,torso('#b6ef59',.50))+rot(hx,hy,test.ref*sign,torso('#b6ef59',1));labels=lab(115,15,0)+lab(115+sign*40,45,mid)+lab(115+sign*65,test.art==='trunkF'?72:31,test.ref);art+=arc('M115 29 A47 47 0 0 '+(sign===1?1:0)+' '+(115+sign*(test.art==='trunkF'?47:24))+' '+(test.art==='trunkF'?76:35));}
+ }else if(['shoulderF','shoulderB'].includes(test.art)){
+  const x=102,y=52,L=40,angles=test.art==='shoulderF'?[0,45,90,135,180]:[0,15,30],sgn=test.art==='shoulderB'?-1:1;
+  art=head(94,22)+body('M94 33L94 83M91 83L91 123M97 83L97 123');
+  for(let n of angles){let rad=n*Math.PI/180,ex=x+sgn*L*Math.sin(rad),ey=y+L*Math.cos(rad);art+=body('M'+x+' '+y+'L'+ex+' '+ey,n?'#b6ef59':'#b2d3c9',n===0||n===angles.at(-1)?1:.52,5);let rr=51,lx=x+sgn*rr*Math.sin(rad)+(n>0&&n<180?sgn*9:10),ly=y+rr*Math.cos(rad)+3;labels+=lab(lx,Math.max(9,Math.min(130,ly)),n)}
+  if(test.art==='shoulderF')art+=arc('M'+x+' '+(y+L)+' A'+L+' '+L+' 0 0 0 '+x+' '+(y-L));
+ }else if(['neckF','neckB','neckSide'].includes(test.art)){
+  const hx=120,hy=70,part=head(120,34)+body('M120 44L120 69'),angle=test.art==='neckB'?-test.ref:test.ref;
+  art=body('M90 72Q120 58 150 72M120 72L120 120')+part+rot(hx,hy,angle,head(120,34,'#b6ef59')+body('M120 44L120 69','#b6ef59',.8));if(test.art==='neckSide')art+=rot(hx,hy,-angle,head(120,34,'#b6ef59')+body('M120 44L120 69','#b6ef59',.5));labels=lab(120,17,0)+lab(angle<0?61:181,42,test.ref);
+ }else if(test.art==='kneeExtend'||test.art==='knee'){
+  const x=143,y=77;
+  art='<path d="M69 51V91H145M82 91V125M132 91V125" stroke="#668b82" stroke-width="4" fill="none"/>'+head(91,25)+body('M91 36L91 77L143 77M91 43L121 71');
+  if(test.art==='kneeExtend'){art+=body('M143 77L143 114')+body('M143 77L188 77','#b6ef59',.95,6)+body('M143 77L175 100','#b6ef59',.5,5)+arc('M143 113Q179 113 179 77');labels=lab(153,127,0)+lab(188,111,45)+lab(202,71,90)}
+  else{art+=body('M143 77L190 77')+rot(x,y,65,body('M143 77L190 77','#b6ef59',.45,5))+rot(x,y,test.ref,body('M143 77L190 77','#b6ef59',1,6))+arc('M190 77A47 47 0 0 1 113 113');labels=lab(201,74,0)+lab(173,126,65)+lab(95,122,test.ref)}
+ }else if(test.art==='hip'){
+  const x=126,y=91,leg='M126 91L170 91L192 106';art=head(49,82)+body('M59 88L126 91M126 91L197 91M126 91L197 91')+body('M32 109H220','#668b82',1,2)+rot(x,y,-60,body(leg,'#b6ef59',.45,5))+rot(x,y,-test.ref,body(leg,'#b6ef59',1,6))+arc('M170 91A44 44 0 0 0 104 53');labels=lab(206,88,0)+lab(154,40,60)+lab(93,40,test.ref);
+ }else if(test.art==='limb'){
+  const x=120,y=76,sign=test.id==='hipExtend'||test.id==='hipAdd'?-1:1;art=head(120,23)+body('M120 34L120 76M110 37L108 70M130 37L132 70M117 76L117 119M123 76L123 119')+rot(x,y,-sign*test.ref,body('M120 76L120 119','#b6ef59'));labels=lab(120,130,0)+lab(120+sign*50,115,test.ref);
+ }else if(test.art==='elbow'){
+  const x=120,y=66;art=body('M120 18L120 66');
+  if(test.id==='elbowExtend'){art+=body('M120 66H164')+rot(x,y,45,body('M120 66H164','#b6ef59',.5))+rot(x,y,90,body('M120 66H164','#b6ef59'));labels=lab(178,65,0)+lab(127,123,90)}
+  else{art+=body('M120 66L120 110')+rot(x,y,-70,body('M120 66L120 110','#b6ef59',.5))+rot(x,y,-test.ref,body('M120 66L120 110','#b6ef59'));labels=lab(120,124,0)+lab(166,91,70)+lab(170,29,test.ref)}
+ }else if(test.art==='ankle'||test.art==='wrist'){
+  const foot=test.art==='ankle',x=115,y=67,ang=['anklePlantar','wristFlex','wristUlnar','fingerFlex','thumbFlex'].includes(test.id)?test.ref:-test.ref,segment='M115 67H167';
+  art=(foot?body('M115 19V67'):body('M60 67H115'))+body(segment)+rot(x,y,ang/2,body(segment,'#b6ef59',.45,5))+rot(x,y,ang,body(segment,'#b6ef59',1,6));labels=lab(184,69,0)+lab(170,ang<0?23:124,test.ref);
+ }else if(test.art==='rotate'){
+  art='<circle cx="127" cy="68" r="34" fill="#183b34" stroke="#769e93"/>'+body('M127 68L127 34')+rot(127,68,test.ref,body('M127 68L127 34','#b6ef59'))+arc('M127 25A43 43 0 0 1 170 68');labels=lab(127,17,0)+lab(191,72,test.ref);
  }else{
-  art=head(105,22)+body('M105 35L105 76M105 76L88 119M105 76L122 119M105 40L81 76M105 40L129 76')+body('M105 76Q134 53 142 37M142 37L158 73',.95,'#b6ef59',7)+head(145,24)+arc('M105 23Q127 9 145 21');
-  labels='<text x="87" y="14">0°</text><text x="162" y="25">30°</text>';
+  const x=120,y=67,ang=Math.min(150,test.ref),len=44;
+  art=body('M120 20L120 67M120 67L120 110')+rot(x,y,-ang,body('M120 67L120 110','#b6ef59'))+rot(x,y,-ang/2,body('M120 67L120 110','#b6ef59',.45,5))+arc('M120 111A44 44 0 0 0 '+(x+len*Math.sin(ang*Math.PI/180))+' '+(y+len*Math.cos(ang*Math.PI/180)));labels=lab(127,128,0)+lab(184,55,test.ref);
  }
- return '<svg class="mobility-art" viewBox="0 0 254 139" role="img" aria-label="'+esc(tr(test.en,test.fa))+'"><g>'+common+art+'</g><g font-size="10" fill="#e4f8dd" font-family="sans-serif">'+labels+'</g></svg>';
+ return '<svg class="mobility-art" viewBox="0 0 254 139" role="img" aria-label="'+esc(t(test.en,test.fa))+'"><rect x="1" y="1" width="252" height="137" rx="12" fill="#102d2c" stroke="#345c51"/><g>'+art+'</g><g font-size="10" fill="#e4f8dd" font-family="sans-serif">'+labels+'</g></svg>';
 }
 function mobilityBlocked(test){
  const limits=[...areaValues('limitations'),...areaValues('dailyPain')];return limits.includes('Full body')||test.parts.some(p=>limits.includes(p));
 }
-function mobilityDates(before=todayISO()){return Object.keys(db.daily).filter(d=>d<=before&&journeyDate(d)&&db.daily[d]?.goalCheck?.mobilityAssessment&&Object.values(db.daily[d].goalCheck.mobilityAssessment).some(v=>Number.isFinite(v))).sort()}
+function mobilityDegreeValue(check,test,side){
+ const k=test.id+'_'+side,v=check?.mobilityDegrees?.[k];if(Number.isFinite(v))return v;
+ const old=check?.mobilityAssessment?.[k],legacy=mobilityLegacyMax[test.id];return Number.isFinite(old)&&legacy?Math.round(old*legacy/100):null;
+}
+function mobilityHasEntry(gc){return !!gc&&[gc.mobilityDegrees,gc.mobilityAssessment].some(x=>x&&Object.values(x).some(v=>Number.isFinite(v)))}
+function mobilityDates(before=todayISO()){return Object.keys(db.daily).filter(d=>d<=before&&journeyDate(d)&&mobilityHasEntry(db.daily[d]?.goalCheck)).sort()}
 function mobilityDue(date=todayISO()){
  const prev=mobilityDates(roadmapISO(journeyAdd(journeyDate(date),-1))).at(-1);
  return prev?roadmapISO(journeyAdd(journeyDate(prev),7)):(goalStartDate()||date);
 }
 function mobilityProgress(date=todayISO()){
  const dates=mobilityDates(date),latestDate=dates.at(-1);if(!latestDate)return {score:null,change:null};
- const latest=db.daily[latestDate].goalCheck.mobilityAssessment,validKeys=mobilityTests.filter(t=>!mobilityBlocked(t)).flatMap(t=>['L','R'].map(side=>t.id+'_'+side));
- const nums=validKeys.filter(k=>Number.isFinite(latest[k])).map(k=>latest[k]),compare=validKeys.flatMap(k=>{const first=dates.find(d=>Number.isFinite(db.daily[d].goalCheck.mobilityAssessment[k]));return first&&first<latestDate&&Number.isFinite(latest[k])?[latest[k]-db.daily[first].goalCheck.mobilityAssessment[k]]:[]});
- return {score:nums.length?Math.round(nums.reduce((a,b)=>a+b,0)/nums.length):null,change:compare.length?Math.round(compare.reduce((a,b)=>a+b,0)/compare.length):null,date:latestDate};
+ const latest=db.daily[latestDate].goalCheck,values=[],changes=[];
+ for(const test of mobilityTests)if(!mobilityBlocked(test))for(const side of test.sides){
+ const v=mobilityDegreeValue(latest,test,side);if(!Number.isFinite(v))continue;
+ const ratio=x=>Math.min(100,x/test.ref*100);values.push(ratio(v));
+ const first=dates.find(d=>Number.isFinite(mobilityDegreeValue(db.daily[d].goalCheck,test,side)));if(first&&first<latestDate)changes.push(ratio(v)-ratio(mobilityDegreeValue(db.daily[first].goalCheck,test,side)));
+ }
+ return {score:values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):null,change:changes.length?Math.round(changes.reduce((a,b)=>a+b,0)/changes.length):null,date:latestDate};
 }
-function mobilitySection(row,date){
- if(!goalValues().includes('Mobility'))return '';
- const t=tr,due=mobilityDue(date),saved=row.goalCheck?.mobilityAssessment||{},already=Object.values(saved).some(v=>Number.isFinite(v)),enabled=date>=due||already,progress=mobilityProgress(date);
- const cards=mobilityTests.map(test=>{
-  const blocked=mobilityBlocked(test);
-  const field=side=>'<label>'+t(side==='L'?'Left':'Right',side==='L'?'چپ':'راست')+'<select name="mobility_'+test.id+'_'+side+'" '+(!enabled||blocked?'disabled':'')+'><option value="">'+t('Not assessed','ارزیابی نشده')+'</option>'+[0,10,20,30,40,50,60,70,80,90,100].map(n=>'<option value="'+n+'" '+(saved[test.id+'_'+side]===n?'selected':'')+'>'+trackFormat(Math.round(test.max*n/100))+'° · '+trackFormat(n)+'%</option>').join('')+'</select></label>';
-  return '<article class="mobility-test"><div><h4>'+t(test.en,test.fa)+'</h4>'+mobilityArt(test)+'</div><div><small>'+t(...test.instruction)+'</small>'+(blocked?'<small class="goal-lock-label">'+t('Skip this assessment because a related limitation was recorded.','به دلیل محدودیت ثبت‌شده، این ارزیابی انجام نشود.')+'</small>':'<div class="mobility-side-fields">'+field('L')+field('R')+'</div>')+'</div></article>';
+function mobilityChoices(test,current){const step=test.max>=120?15:test.max>=60?10:5,vals=new Set([0,test.max,test.ref]);for(let n=step;n<test.max;n+=step)vals.add(n);for(let n of [45,90,135,180])if(n<=test.max)vals.add(n);if(Number.isFinite(current)&&current>=0&&current<=test.max)vals.add(current);return [...vals].sort((a,b)=>a-b)}
+function mobilitySection(row,date,standalone=false){
+ if(!standalone&&!goalValues().includes('Mobility'))return '';
+ const t=tr,due=mobilityDue(date),saved=row.goalCheck||{},already=mobilityHasEntry(saved),enabled=date===todayISO()&&(date>=due||already),progress=mobilityProgress(date);
+ const cards=reg=>mobilityTests.filter(x=>x.region===reg).map(test=>{
+ const blocked=mobilityBlocked(test);
+ const field=side=>{const v=mobilityDegreeValue(saved,test,side),label=side==='C'?t('Angle','زاویه'):t(side==='L'?'Left':'Right',side==='L'?'چپ':'راست'),name='mobility_deg_'+test.id+'_'+side;
+ return '<fieldset class="mobility-angle-field" '+(!enabled||blocked?'disabled':'')+'><legend>'+label+'</legend><div class="mobility-angle-options">'+[null,...mobilityChoices(test,v)].map(n=>'<label><input type="radio" name="'+name+'" value="'+(n===null?'':n)+'" '+(v===n?'checked':'')+'><span>'+(n===null?'—':trackFormat(n)+'°')+'</span></label>').join('')+'</div></fieldset>'};
+ return '<article class="mobility-test"><div><h4>'+t(test.en,test.fa)+'</h4>'+mobilityArt(test)+'<small>'+t('Reference','مرجع')+' '+trackFormat(test.ref)+'°</small></div><div><small>'+t(...test.instruction)+'</small>'+(blocked?'<small class="goal-lock-label">'+t('Skip due to a recorded limitation.','به دلیل محدودیت ثبت‌شده، انجام نشود.')+'</small>':'<div class="mobility-side-fields">'+test.sides.map(field).join('')+'</div>')+'</div></article>'
  }).join('');
- return '<article class="track-card mobility-review"><h3>'+t('Weekly mobility review','ارزیابی هفتگی انعطاف و تحرک')+'</h3><div class="goal-measurement-meta"><div><small>'+t(already?'Next review':'Review date',already?'ارزیابی بعدی':'تاریخ ارزیابی')+'</small><b>'+trackDateLabel(already?roadmapISO(journeyAdd(journeyDate(date),7)):due)+'</b></div><div><small>'+t('Recorded range','دامنهٔ ثبت‌شده')+'</small><b>'+goalPercent(progress.score)+(progress.change===null?'':' · '+(progress.change>=0?'+':'')+trackFormat(progress.change))+'</b></div></div><small>'+t('Choose the closest approximate comfortable position. Do not force a position; skip any painful movement. The illustrated range is a reference, not a required target.','نزدیک‌ترین دامنهٔ راحت را انتخاب کن. به هیچ حرکتی فشار نیاور؛ اگر درد داری ردش کن. تصویر فقط مقیاس تقریبی است، نه هدف اجباری.')+'</small>'+(!enabled?'<small class="goal-lock-label">'+t('Available on the weekly review date.','در موعد هفتگی فعال می‌شود.')+'</small>':'')+cards+'</article>';
+ return '<article class="track-card mobility-review"><h3>'+t('Weekly mobility review','ارزیابی هفتگی انعطاف و تحرک')+'</h3><div class="goal-measurement-meta"><div><small>'+t(already?'Next review':'Review date',already?'ارزیابی بعدی':'تاریخ ارزیابی')+'</small><b>'+trackDateLabel(already?roadmapISO(journeyAdd(journeyDate(date),7)):due)+'</b></div><div><small>'+t('Recorded range','دامنهٔ ثبت‌شده')+'</small><b>'+goalPercent(progress.score)+(progress.change===null?'':' · '+(progress.change>=0?'+':'')+trackFormat(progress.change))+'</b></div></div><small>'+t('Select your comfortable approximate angle; never force a movement. Skip pain or dizziness. Reference angles are not mandatory targets.','زاویهٔ راحت خودت را انتخاب کن؛ فشار نیاور و با درد یا سرگیجه انجام نده. زاویهٔ مرجع، هدف اجباری نیست.')+'</small>'+(!enabled?'<small class="goal-lock-label">'+t('Available on the weekly review date.','در موعد هفتگی فعال می‌شود.')+'</small>':'')+mobilityRegions.map(([id,en,fa],n)=>'<details class="mobility-region" '+(n===0?'open':'')+'><summary>'+t(en,fa)+'</summary>'+cards(id)+'</details>').join('')+'<small><a href="https://www.veterans.gc.ca/en/mental-and-physical-health/physical-health-and-wellness/compensation-illness-or-injury/disability-benefits/table-disabilities/chapter-17-musculoskeletal-impairment" target="_blank" rel="noopener">'+t('Joint range references: Canada, charts 2, 4 and 5','منبع زوایای مرجع: کانادا، جدول‌های ۲، ۴ و ۵')+'</a> · <a href="https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html" target="_blank" rel="noopener">'+t('Age differences: CDC','تفاوت بر اساس سن: CDC')+'</a></small></article>';
 }
-function mobilitySubmit(form,row,date){
- if(!goalValues().includes('Mobility')||date<mobilityDue(date)&&!row.goalCheck?.mobilityAssessment)return;
- const gc={...(row.goalCheck||{})},assessment={...(gc.mobilityAssessment||{})};
- for(const test of mobilityTests)for(const side of ['L','R']){const k=test.id+'_'+side,el=form.elements['mobility_'+k];if(!el||el.disabled||mobilityBlocked(test))continue;const v=dashNum(el.value);if(v!==null&&v>=0&&v<=100)assessment[k]=v;else delete assessment[k];}
- if(Object.keys(assessment).length)gc.mobilityAssessment=assessment;else delete gc.mobilityAssessment;
- if(Object.keys(gc).length)row.goalCheck=gc;
+function mobilitySubmit(form,row,date,standalone=false){
+ if((!standalone&&!goalValues().includes('Mobility'))||date!==todayISO()||(date<mobilityDue(date)&&!mobilityHasEntry(row.goalCheck)))return;
+ const gc={...(row.goalCheck||{})},degrees={...(gc.mobilityDegrees||{})},legacy={...(gc.mobilityAssessment||{})};
+ for(const test of mobilityTests)if(!mobilityBlocked(test))for(const side of test.sides){const k=test.id+'_'+side,el=form.elements['mobility_deg_'+k];if(!el||el.disabled)continue;const v=dashNum(el.value);if(v!==null&&v>=0&&v<=test.max){degrees[k]=v;legacy[k]=Math.round(Math.min(100,v/test.ref*100));}else{delete degrees[k];delete legacy[k];}}
+ if(Object.keys(degrees).length)gc.mobilityDegrees=degrees;else delete gc.mobilityDegrees;if(Object.keys(legacy).length)gc.mobilityAssessment=legacy;else delete gc.mobilityAssessment;gc.mobilityReference='VAC-active-ROM-charts-2-4-5';if(Object.keys(gc).length)row.goalCheck=gc;
 }
 function goalTargetSettings(){
  const t=tr,g=goalValues();
