@@ -130,7 +130,7 @@ function goalMiniReport(){
 }
 function openGoalCheckin(){openCheckin(todayISO());requestAnimationFrame(()=>document.getElementById('check-goals')?.scrollIntoView({block:'start'}))}
 function goalDashboardBMI(weight){
- return fitnessSummary(weight,trackEntries('height')[0]?.[1]??db.profile.height)||'<div class="metric bmi-preview"><h3>'+tr('BMI','شاخص وزن بدن (BMI)')+'</h3><small>'+tr('Available for adults with height, weight and age recorded.','برای بزرگسالان، با ثبت سن، قد و وزن نمایش داده می‌شه.')+'</small></div>';
+ return fitnessSummary(weight,trackEntries('height')[0]?.[1]??db.profile.height,true)||'<div class="metric bmi-preview"><h3>'+tr('BMI','شاخص وزن بدن (BMI)')+'</h3><small>'+tr('Available for adults with height, weight and age recorded.','برای بزرگسالان، با ثبت سن، قد و وزن نمایش داده می‌شه.')+'</small></div>';
 }
 function goalCoachCalories(){
  return '<div class="target-count" dir="'+tr('ltr','rtl')+'"><label>'+tr('Calorie target from your coach (optional)','هدف کالری تعیین‌شده توسط مربی (اختیاری)')+'<input type="number" min="1" step="1" inputmode="numeric" aria-label="'+tr('Calorie target from your coach','هدف کالری مربی')+'" value="'+esc(db.profile.calorieTarget??'')+'" onchange="if(this.checkValidity()){db.profile.calorieTarget=this.value===\'\'?\'\':Number(this.value);save()}"></label><small>'+tr('kcal per day · Enter only a number your coach gave you.','کیلوکالری در روز · فقط اگر مربی عددی داده وارد کن.')+'</small></div>';
