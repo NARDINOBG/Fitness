@@ -119,7 +119,7 @@ function roadmapInitial(m){
  if(!finish||finish<=m.start)return null;
  const end=roadmapISO(finish),span=roadmapDays(start,end);if(span>3650)return null;
  const plan={start,end,source:m.forecast?'coach':'window',per:m.per,days:m.planDays.slice(),metric:'sessions',context:roadmapContext(m.p,m,span)};
- const choices=[...(weightGoalMode()!=='None'?[['weight',m.p.goalWeight,m.p.goalWeightUnit||m.p.weightUnit]]:[]),['waist',m.p.goalWaistTarget,'cm'],['arm',m.p.goalArmTarget,'cm']];
+ const choices=weightGoalMode()!=='None'?[['weight',m.p.goalWeight,m.p.goalWeightUnit||m.p.weightUnit]]:[];
  for(const [metric,raw,unit] of choices){
   const base=roadmapReadings(metric).filter(([d])=>d<=start).at(-1),v=dashNum(raw),target=v===null?null:roadmapCanonical(metric,v,unit);
   if(base&&base[1]>0&&target>0&&Math.abs(target-base[1])>.001){Object.assign(plan,{metric,baseline:base[1],target});break;}
