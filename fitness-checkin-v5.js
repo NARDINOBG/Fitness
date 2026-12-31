@@ -15,10 +15,11 @@ function finishLoggedWorkout(){
  save();openCheckin(date,'workout');
 }
 function openCheckin(date,mode='workout'){
+ if(mode==='water'){openWaterLog(date);return}const origin=fitnessView();
  routineMode=routineModes.includes(mode)?mode:'workout';
  checkDate=checkValidDate(date)?date:todayISO();
  try{sessionStorage.setItem('fitnessCheckDate',checkDate);sessionStorage.setItem('tanfitRoutineMode',routineMode)}catch{}
- go('CheckIn');window.scrollTo(0,0);
+ go('CheckIn',origin);window.scrollTo(0,0);
 }
 function checkReminder(){
  const pending=checkPending();if(!pending.length)return '';
@@ -52,22 +53,24 @@ function checkAdjust(el){
 }
 function checkinPage(){
  if(!checkValidDate(checkDate))checkDate=checkPending()[0]||todayISO();
- const mode=routineModes.includes(routineMode)?routineMode:'workout',d=checkDate,row=db.daily[d]||{},t=tr,meals=checkMeals(d);
+ const mode=routineModes.includes(routineMode)?routineMode:'workout',d=checkDate,row=db.daily[d]||{},t=tr,meals=checkMeals(d);if(mode==='water'){openWaterLog(d);return}
  const glasses=t('glasses','لیوان'),dir=t('ltr','rtl'),logged=db.logs.some(x=>x.date===d&&wpSessionPerformed(x));
  const workout=mode==='workout'||mode==='all',dailyWater=mode==='water'||mode==='all',nutrition=mode==='nutrition'||mode==='all',recovery=mode==='recovery'||mode==='all';
- const title={workout:t('Post-workout check-in','ثبت بعد از تمرین'),water:t('Daily water','مصرف آب روزانه'),nutrition:t('Meal plan adherence','رعایت برنامهٔ غذایی'),recovery:t('Sleep and rest','خواب و استراحت'),all:t('Daily check-in','ثبت روزانه')}[mode];
+ const title={goals:t('Goals · daily record','هدف‌ها · ثبت روزانه'),workout:t('Post-workout check-in','ثبت بعد از تمرین'),water:t('Daily water','مصرف آب روزانه'),nutrition:t('Meal plan adherence','رعایت برنامهٔ غذایی'),recovery:t('Sleep and rest','خواب و استراحت'),all:t('Daily check-in','ثبت روزانه')}[mode];
  const mealFields=meals.length?'<p>'+t('Log only the meals you can report. This is adherence, not calories or nutrients.','فقط وعده‌هایی رو که یادت هست وارد کن. این درصد رعایته، نه کالری یا مواد غذایی مصرف‌شده.')+'</p>'+meals.map((m,i)=>{
   const measured=dashNum(m.value),key='check-meal-'+i;
   return '<div class="check-meal"><label class="check-toggle"><input type="checkbox" name="use'+i+'" '+(measured!==null?'checked':'')+' onchange="checkAdjust(this)">'+esc(m.label)+'</label><input type="range" min="0" max="100" step="1" name="meal'+i+'" id="'+key+'" aria-label="'+esc(m.label)+'" value="'+(measured??50)+'" '+(measured===null?'disabled':'')+' oninput="checkAdjust(this)"><output for="'+key+'">'+(measured!==null?trackFormat(measured)+'%':'—')+'</output></div>';
  }).join(''):'<p>'+t('No meal plan is connected. You can enter your own meal names in Nutrition.','برنامهٔ غذایی وصل نیست. می‌تونی اسم وعده‌های برنامهٔ خودت رو در تغذیه وارد کنی.')+'</p><button type="button" onclick="go(\'Nutrition\');document.querySelector(\'.check-meal-setup\').open=true">'+t('Set meal names','تنظیم وعده‌ها')+'</button>';
- const workoutWater=workout?'<article class="track-card"><h3>'+t('Water around your workout','آب قبل و حین تمرین')+'</h3><div class="track-fields">'+checkNumeric('waterBefore','From waking to workout','از صبح تا شروع تمرین',glasses,'.5',100,row)+checkNumeric('waterDuring','During workout','حین تمرین',glasses,'.5',100,row)+'</div></article>':'';
- const total=dailyWater?'<article class="track-card"><div class="track-fields">'+checkNumeric('water','Full-day total','مجموع آب روز',glasses,'.5',100,row)+'</div><small>'+t('Include workout water in the full-day total.','آب حین تمرین هم جزو مجموع آب روزه.')+'</small></article>':'';
+ const workoutWater=workout?'<article class="track-card"><h3>'+t('Daily water','آب روزانه')+'</h3><small>'+t('Record water once, including before and during your session, in the Daily Water log.','آب قبل و حین تمرین و مجموع روز را فقط در ثبت آب روزانه وارد کن.')+'</small><button type="button" onclick="openWaterLog(checkDate)">'+t('Open daily water','ثبت آب روزانه')+'</button></article>':'';
+ const total='';
+ const shared=mode==='goals'?goalCommonFields(row,d):'';
  const sleep=recovery?'<article class="track-card"><h3>'+t('Sleep and rest','خواب و استراحت')+'</h3><small>'+t('Record last night’s sleep and today’s rest separately.','خواب دیشب و استراحت امروز رو جدا ثبت کن.')+'</small><div class="track-fields">'+checkNumeric('sleep','Hours slept','مدت خواب دیشب',t('hours','ساعت'),'.25',24,row)+routineQualityField('sleepQuality','Sleep quality','کیفیت خواب',row)+checkNumeric('restHours','Time spent resting','مدت استراحت امروز',t('hours','ساعت'),'.25',24,row)+routineQualityField('restQuality','Rest quality','کیفیت استراحت',row)+'</div></article>':'';
- app.innerHTML='<section class="tracking checkin" dir="'+dir+'"><div class="track-top"><div><small>'+trackDateLabel(d)+'</small><h2>'+title+'</h2><small>'+(logged&&workout?t('Workout saved. All fields are optional.','جلسه ثبت شد. همهٔ فیلدها اختیاری‌ان.'):t('Fill only what you know.','فقط چیزهایی رو که می‌دونی پر کن.'))+'</small></div>'+routineCheckDateInput(d)+'</div><form onsubmit="event.preventDefault();checkSubmit(this)">'+workoutWater+(workout?goalCheckFields(row):'')+total+(nutrition?'<article class="track-card"><h3>'+t('Meal plan adherence','رعایت برنامهٔ غذایی')+'</h3>'+mealFields+'</article>':'')+sleep+'<div class="check-actions"><button type="submit" class="primary">'+t('Save check-in','ذخیرهٔ ثبت')+'</button><button type="button" onclick="go(routineMode===\'workout\'?\'Workout\':\'Dashboard\');window.scrollTo(0,0)">'+t('Later','بعداً')+'</button></div></form>'+(workout?routineMeasurePrompt():'')+'</section>';
+ app.innerHTML='<section class="tracking checkin" dir="'+dir+'"><div class="track-top"><div><small>'+trackDateLabel(d)+'</small><h2>'+title+'</h2><small>'+(logged&&workout?t('Workout saved. All fields are optional.','جلسه ثبت شد. همهٔ فیلدها اختیاری‌ان.'):t('Fill only what you know.','فقط چیزهایی رو که می‌دونی پر کن.'))+'</small></div>'+routineCheckDateInput(d)+'</div>'+(mode==='goals'?goalCommonTrends(d):'')+'<form onsubmit="event.preventDefault();checkSubmit(this)">'+workoutWater+shared+total+(nutrition?'<article class="track-card"><h3>'+t('Meal plan adherence','رعایت برنامهٔ غذایی')+'</h3>'+mealFields+'</article>':'')+sleep+'<div class="check-actions"><button type="submit" class="primary">'+t('Save check-in','ذخیرهٔ ثبت')+'</button><button type="button" onclick="fitnessReturn(routineMode===\'workout\'?\'Workout\':\'Dashboard\')">'+t('Later','بعداً')+'</button></div></form>'+(workout?routineMeasurePrompt():'')+'</section>';
 }
 function checkSubmit(form){
  if(!form.reportValidity()||!checkValidDate(checkDate))return;
  const d=checkDate,row={...(db.daily[d]||{})},mode=routineMode;
+ if(mode==='goals')goalCommonSubmit(form,row);
  let workoutData=false;
  for(const k of ['waterBefore','waterDuring','water','sleep','sleepQuality','restHours','restQuality']){
   const field=form.elements[k];if(!field)continue;
@@ -79,10 +82,9 @@ function checkSubmit(form){
   if(meals.some(m=>m.value!==null))row.mealCheck=meals;else delete row.mealCheck;
  }
  if(mode==='workout'||mode==='all'){
-  workoutData=goalReadCheck(form,row)||workoutData;
-  if(workoutData)row.checkinStatus='done';else if(db.logs.some(x=>x.date===d&&wpSessionPerformed(x)))row.checkinStatus='pending';
+  if(db.logs.some(x=>x.date===d&&wpSessionPerformed(x)))row.checkinStatus='done';
  }
- db.daily[d]=row;save();
+ db.daily[d]=row;if(!save())return;
  trackState.date=d;trackSnapshot();
- go(mode==='workout'?'Workout':'Dashboard');window.scrollTo(0,0);
+ fitnessReturn(mode==='workout'?'Workout':'Dashboard');
 }

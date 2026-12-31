@@ -1,7 +1,7 @@
 /* Local, non-blocking reminders and focused daily logs. */
 let routineMode='all';
 try{routineMode=sessionStorage.getItem('tanfitRoutineMode')||'all'}catch{}
-const routineModes=['all','workout','water','nutrition','recovery'];
+const routineModes=['all','workout','water','nutrition','recovery','goals'];
 const routineCadences=[0,7,15,20,30];
 function routineCadence(k){
  const explicit=db.measurementCadence?.[k];
@@ -36,7 +36,7 @@ function routineReminders(){
   }
   if(due.length)items.push([t('Time to measure again','موعد اندازه‌گیری بدن'),due.map(([,en,fa])=>t(en,fa)).join(t(', ','، ')),"openTracking('body','"+due[0][0]+"')"]);
   if(new Date().getHours()>=18){
-   if(dashNum(day.water)===null)items.push([t('Daily water','مصرف آب روزانه'),t('Full-day number in glasses.','مجموع آب امروز به لیوان.'),"openCheckin(todayISO(),'water')"]);
+   if(dashNum(day.water)===null)items.push([t('Daily water','مصرف آب روزانه'),t('Full-day number in glasses.','مجموع آب امروز به لیوان.'),"openWaterLog(todayISO())"]);
    if(checkMealPlan().length&&!Array.isArray(day.mealCheck))items.push([t('Meal plan adherence','رعایت برنامهٔ غذایی'),t('Log the meals you can report.','فقط وعده‌هایی رو که یادت هست ثبت کن.'),"openCheckin(todayISO(),'nutrition')"]);
    if(['sleep','sleepQuality','restHours','restQuality'].every(k=>dashNum(day[k])===null))items.push([t('Sleep and rest','خواب و استراحت'),t('Optional daily recovery check-in.','ثبت اختیاری ریکاوری امروز.'),"openCheckin(todayISO(),'recovery')"]);
   }
@@ -52,7 +52,7 @@ function routineRefreshBell(){
 }
 function routineNotifications(){
  const t=tr,items=routineReminders();
- app.innerHTML='<section class="tracking routine-notices" dir="'+t('ltr','rtl')+'"><div class="track-top"><h2>'+t('Reminders','یادآوری‌ها')+'</h2><button type="button" onclick="go(\'Dashboard\')">'+t('Back to dashboard','بازگشت به داشبورد')+'</button></div><p>'+t('Optional. Missing entries do not stop your programme.','این ثبت‌ها اختیاری‌ان و برنامه رو قفل نمی‌کنن.')+'</p>'+(items.length?items.map(([title,note,go])=>'<article class="track-card routine-notice"><div><b>'+title+'</b><small>'+note+'</small></div><button type="button" onclick="'+go+'">'+t('Open','باز کردن')+'</button></article>').join(''):'<p>'+t('No pending reminders.','فعلاً یادآوری بازی نداری.')+'</p>')+'<small>'+t('Reminders are shown inside the app.','این یادآوری‌ها داخل برنامه نمایش داده می‌شن.')+'</small></section>';
+ app.innerHTML='<section class="tracking routine-notices" dir="'+t('ltr','rtl')+'"><div class="track-top"><h2>'+t('Reminders','یادآوری‌ها')+'</h2><button type="button" onclick="fitnessReturn(\'Dashboard\')">'+t('Back to dashboard','بازگشت به داشبورد')+'</button></div><p>'+t('Optional. Missing entries do not stop your programme.','این ثبت‌ها اختیاری‌ان و برنامه رو قفل نمی‌کنن.')+'</p>'+(items.length?items.map(([title,note,go])=>'<article class="track-card routine-notice"><div><b>'+title+'</b><small>'+note+'</small></div><button type="button" onclick="'+go+'">'+t('Open','باز کردن')+'</button></article>').join(''):'<p>'+t('No pending reminders.','فعلاً یادآوری بازی نداری.')+'</p>')+'<small>'+t('Reminders are shown inside the app.','این یادآوری‌ها داخل برنامه نمایش داده می‌شن.')+'</small></section>';
 }
 function routineMeasurePrompt(){
  const {due}=routineMeasureReminder();
@@ -76,12 +76,12 @@ function trackingPage(){
  const labels={body:['◎',t('Body measurements','اندازه‌های بدن')],food:['■',t('Daily water','مصرف آب روزانه')],activity:['●',t('Sleep and rest','خواب و استراحت')]};
  const tabs=Object.entries(labels).map(([k,[i,l]])=>'<button type="button" id="track-tab-'+k+'" class="track-tab-'+k+'" aria-pressed="'+(k===g)+'" onclick="trackSetGroup(\''+k+'\')"><i aria-hidden="true">'+i+'</i>'+l+'</button>').join('');
  const mealTab=checkMealPlan().length?'<button type="button" onclick="openCheckin(trackState.date,\'nutrition\')">'+t('Meal adherence','رعایت برنامهٔ غذایی')+'</button>':'';
- const note=g==='body'?t('Log the date you actually measured. Today is the default. Earlier dates are only for measurements you already took.','تاریخی رو بزن که واقعاً اندازه گرفتی. پیش‌فرض امروز است؛ تاریخ قبلی فقط برای اندازه‌ایه که همون موقع گرفتی.'):g==='food'?t('Use the same glass size. The full day is separate from the workout.','اندازهٔ لیوان ثابت باشه. مجموع روز جدا از آب قبل و حین تمرینه.'):t('Sleep and rest are optional and separate.','خواب و استراحت جدا و اختیاری‌ان.');
+ const note=g==='body'?t('Log the date you actually measured. Today is the default. Earlier dates are only for measurements you already took.','تاریخی رو بزن که واقعاً اندازه گرفتی. پیش‌فرض امروز است؛ تاریخ قبلی فقط برای اندازه‌ایه که همون موقع گرفتی.'):g==='food'?t('Use the same glass size. Full day includes water before and during the workout.','اندازهٔ لیوان ثابت باشد. مجموع روز شامل آب قبل و حین تمرین است؛ دوباره جمع نکن.'):t('Sleep and rest are optional and separate.','خواب و استراحت جدا و اختیاری‌ان.');
  const inputs=fields.map(([k,en,fa,u,min,max])=>{
   const v=Object.hasOwn(draft,k)?draft[k]:trackValue(k,row)??'',q=['sleepQuality','restQuality'].includes(k);
   const ctrl=q?'<select id="track-field-'+k+'" name="'+k+'" oninput="trackDraftInput(this)"><option value="">'+t('Not logged','ثبت نشده')+'</option>'+[1,2,3,4].map(n=>'<option value="'+n+'" '+(Number(v)===n?'selected':'')+'>'+checkQuality(n)+'</option>').join('')+'</select>':'<span class="track-input"><input type="number" inputmode="decimal" min="'+min+'" '+(max==null?'':'max="'+max+'"')+' step="any" id="track-field-'+k+'" name="'+k+'" value="'+esc(v)+'" oninput="trackDraftInput(this)"><small>'+trackVisibleUnit(u)+'</small></span>';
   return '<div class="routine-entry"><label for="track-field-'+k+'">'+t(en,fa)+ctrl+'</label>'+(g==='body'?routineMeasurementDetail(k):'')+'</div>';
  }).join('');
- app.innerHTML='<section class="tracking" dir="'+dir+'"><div class="track-top"><div><small>'+t('DASHBOARD','داشبورد')+'</small><h2>'+t('Log & track','ثبت و پیگیری')+'</h2></div><button type="button" onclick="go(\'Dashboard\');window.scrollTo(0,0)">'+t('Back to dashboard','بازگشت به داشبورد')+'</button></div><div class="track-tabs" role="group" aria-label="'+t('Log category','دستهٔ ثبت')+'">'+tabs+mealTab+'</div><article class="track-card"><div class="track-heading"><div><h3>'+labels[g][1]+'</h3><small>'+note+'</small></div><label>'+t('Date of entry','تاریخ داده')+'<input type="date" id="track-date" value="'+d+'" max="'+today+'" onchange="trackSelectDate(this.value)"><small>'+trackDateLabel(d)+'</small></label></div><form onsubmit="event.preventDefault();trackSubmit(this)"><div class="track-fields">'+inputs+'</div><div class="track-save-row"><button class="primary" type="submit" id="track-save">'+t('Save entry','ذخیرهٔ ثبت')+'</button><span aria-live="polite" role="status" id="track-msg">'+(Object.keys(draft).length?t('Unsaved changes','تغییرات ذخیره نشده'):'')+'</span></div></form></article><small class="track-local">'+t('Saved in this browser.','در همین مرورگر ذخیره می‌شه.')+'</small></section>';
+ app.innerHTML='<section class="tracking" dir="'+dir+'"><div class="track-top"><div><small>'+t('DASHBOARD','داشبورد')+'</small><h2>'+t('Log & track','ثبت و پیگیری')+'</h2></div><button type="button" onclick="fitnessReturn(\'Dashboard\')">'+t('Back to dashboard','بازگشت به داشبورد')+'</button></div><div class="track-tabs" role="group" aria-label="'+t('Log category','دستهٔ ثبت')+'">'+tabs+mealTab+'</div><article class="track-card"><div class="track-heading"><div><h3>'+labels[g][1]+'</h3><small>'+note+'</small></div><label>'+t('Date of entry','تاریخ داده')+'<input type="date" id="track-date" value="'+d+'" max="'+today+'" onchange="trackSelectDate(this.value)"><small>'+trackDateLabel(d)+'</small></label></div><form onsubmit="event.preventDefault();trackSubmit(this)"><div class="track-fields">'+inputs+'</div><div class="track-save-row"><button class="primary" type="submit" id="track-save">'+t('Save entry','ذخیرهٔ ثبت')+'</button><span aria-live="polite" role="status" id="track-msg">'+(Object.keys(draft).length?t('Unsaved changes','تغییرات ذخیره نشده'):'')+'</span></div></form></article><small class="track-local">'+t('Saved in this browser.','در همین مرورگر ذخیره می‌شه.')+'</small></section>';
  routineRefreshBell();
 }

@@ -99,36 +99,66 @@ function goalEventText(){
  const parts=[[Math.floor(months/12),t('yr','سال')],[months%12,t('mo','ماه')],[rem,t('days','روز')]].filter(([n])=>n).map(([n,k])=>trackFormat(n)+' '+k);
  return trackDateLabel(p.event)+' · '+trackFormat(days)+' '+t('days left','روز مانده')+(months?'<small>'+parts.join(' · ')+'</small>':'');
 }
+
+const goalColors=['#b6ef59','#d4b0ff','#ff9d79','#ffd478','#8cdbff','#f2add4'];
+function goalValid(n){return Number.isFinite(n)?Math.round(Math.max(0,Math.min(100,n))):null}
+function goalWeek(d){const x=journeyDate(d);return roadmapISO(journeyAdd(x,-((x.getUTCDay()+6)%7)))}
+function goalDone(first,last){return new Set(db.logs.filter(x=>wpSessionPerformed(x)&&x.date>=first&&x.date<=last).map(x=>x.date)).size}
+function goalMeasured(k,target,d){
+ const points=trackEntries(k).filter(([date])=>date<=d).slice().reverse(),a=points[0]?.[1],b=points.at(-1)?.[1];
+ return Number.isFinite(a)&&Number.isFinite(b)&&Number.isFinite(target)&&target!==a?goalValid(100*(b-a)/(target-a)):null;
+}
+function goalReportValue(g,d=todayISO()){
+ const p=db.profile,t=tr,first=goalWeek(d),per=dashNum(p.daysPerWeek)||selectedDays().length;
+ if(g==='General fitness')return [per>0?goalValid(goalDone(first,d)/per*100):null,t('Weekly training schedule','اجرای برنامهٔ هفتگی')];
+ if(g==='Muscle gain')return [goalMeasured('arm',dashNum(p.goalArmTarget),d),t('Arm size target, not muscle mass','هدف دور بازو، نه حجم عضله')];
+ if(g==='Fat loss')return [goalMeasured('waist',dashNum(p.goalWaistTarget),d),t('Waist size target, not body fat','هدف دور کمر، نه درصد چربی بدن')];
+ if(g==='Event'){const target=dashNum(p.goalEventSessions),start=goalStartDate();return [target>0&&start&&journeyDate(p.event)?goalValid(goalDone(start,p.event<d?p.event:d)/target*100):null,t('Planned sessions for event','جلسات برنامه‌ریزی‌شده تا رویداد')]}
+ if(g==='Mobility'){const target=dashNum(p.goalMobilityDays),n=Object.keys(db.daily).filter(x=>x>=first&&x<=d&&db.daily[x]?.goalCheck?.mobilityPractice==='done').length;return [target>0?goalValid(n/target*100):null,t('Weekly mobility practice','تمرین هفتگی انعطاف و تحرک')];}
+ const row=db.daily[d]?.goalCheck,done=Array.isArray(row?.modelling)?row.modelling.length:0;return [row?.modelRecorded||done?goalValid(done/modellingTasks.length*100):null,t('Recorded modelling practice','تمرین ثبت‌شدهٔ مدلینگ')];
+}
 function goalMiniReport(){
  const t=tr,goals=goalVisibleOrder.filter(g=>goalValues().includes(g));
- const ratingAction='<button type="button" onclick="openGoalCheckin()">'+t('Open daily check-in','ثبت روزانه')+'</button>';
- const empty=t('Not logged yet','هنوز ثبت نشده');
- const cards=goals.map(g=>{
-  let copy='',visual='';
-  if(g==='General fitness'||g==='Event'){
-   const key=g==='Event'?'event':'fitness',vals=goalDays(key),last=vals.at(-1),n=last?.[1]??null;
-   copy=g==='Event'?'<small>'+goalEventText()+'</small>':'<small>'+t('Last 7 days · self-rating','۷ روز اخیر · ارزیابی شخصی')+'</small>';
-   copy+='<small>'+(last?t('Last entry: ','آخرین ثبت: ')+trackDateLabel(last[0]):empty)+'</small>';
-   if(g==='General fitness'&&vals.length>1)copy+='<small>'+t('Change from first rating: ','تغییر از اولین ثبت: ')+'<bdi dir="ltr">'+goalSigned(n-vals[0][1])+'</bdi> '+t('pp','واحد درصد')+'</small>';
-   copy+=ratingAction;
-   if(g==='General fitness')copy+=goalSpark(vals,t('Seven day trend','روند ۷ روزه'),0,100,7);
-   visual=goalRing(n,goalLabel(g));
-  }else if(g==='Muscle gain'||g==='Fat loss'){
-   ({copy,visual}=goalMeasurement(g==='Muscle gain'?'arm':'waist'));
-  }else if(g==='Mobility'){
-   const vals=goalDays('mobility'),last=vals.at(-1),level=goalMobilityLevels.find(([n])=>n===last?.[1]);
-   copy='<small>'+t('How the mobility practice felt, not a flexibility score','سختی تمرین از نظر خودت، نه امتیاز انعطاف')+'</small>'+(last?'<small>'+trackDateLabel(last[0])+'</small>':'')+ratingAction;
-   visual=goalSpark(vals,t('Mobility effort trend','روند سختی تمرین تحرک'),1,4,7,'#8cdbff')+'<strong class="goal-change">'+(level?t(level[1],level[2]):empty)+'</strong>';
-  }else{
-   const vals=goalDays('modelling');
-   copy=(vals.length?'<small>'+t('Practice days since start: ','روزهای تمرین از شروع: ')+trackFormat(vals.length)+'</small>':'<small>'+empty+'</small>')+'<div class="goal-practice-list">'+modellingTasks.map(([k,en,fa])=>'<small>'+t(en,fa)+' · '+trackFormat(vals.filter(([,v])=>v.includes(k)).length)+'</small>').join('')+'</div>'+ratingAction;
-   visual=goalSpark(vals.map(([d,v])=>[d,v.length]),t('Activities practised each day','تعداد موارد تمرین‌شده در هر روز'),0,3,7,'#d4b0ff');
-  }
-  return '<article class="goal-mini" data-goal="'+esc(g)+'"><div class="goal-mini-copy" dir="'+t('ltr','rtl')+'"><h4>'+goalLabel(g)+'</h4>'+copy+'</div><div class="goal-mini-info">'+visual+'</div></article>';
- }).join('');
- return '<article class="dash-card goal-reports" dir="'+t('ltr','rtl')+'"><div class="goal-reports-head"><h3>'+t('Goals','هدف‌ها')+'</h3><button type="button" onclick="journeyEdit(7)">'+t('Edit goals','ویرایش هدف‌ها')+'</button></div>'+(cards||'<p>'+t('Choose your goals in your profile.','هدف‌هات رو از پروفایل انتخاب کن.')+'</p>')+'</article>';
+ return '<article class="dash-card goal-overview-card" dir="'+t('ltr','rtl')+'"><button class="goal-overview-button" type="button" onclick="openGoalCheckin()"><span class="goal-overview-heading">'+t('Goals','هدف‌ها')+' <small>'+t('Daily record ›','ثبت روزانه ‹')+'</small></span>'+(goals.length?'<span class="goal-overview-grid">'+goals.map(g=>{let [v,desc]=goalReportValue(g),color=goalColors[goalVisibleOrder.indexOf(g)];return '<span class="goal-overview-cell" style="--goal-tone:'+color+'" title="'+esc(desc)+'"><span>'+goalLabel(g)+'</span><strong>'+goalPercent(v)+'</strong></span>'}).join('')+'</span>':'<small>'+t('Choose goals in your profile.','هدف‌ها را از پروفایل انتخاب کن.')+'</small>')+'<small class="goal-overview-caption">'+t('Recorded progress toward each target · — means more data is needed','پیشرفت ثبت‌شده نسبت به هر هدف · خط تیره یعنی دادهٔ کافی نیست')+'</small></button></article>';
 }
-function openGoalCheckin(){openCheckin(todayISO());requestAnimationFrame(()=>document.getElementById('check-goals')?.scrollIntoView({block:'start'}))}
+function openGoalCheckin(date=todayISO()){openCheckin(date,'goals')}
+const goalCommonFieldsSpec=[
+ ['protein','Protein','پروتئین','g',0,999],['carbs','Carbohydrates','کربوهیدرات','g',0,9999],['dietFat','Dietary fat','چربی غذایی','g',0,999],['fruitServes','Fruit','میوه','serves',0,99],['vegServes','Vegetables','سبزیجات','serves',0,99],['meatServes','Meat / fish','گوشت و ماهی','serves',0,99],
+ ['weight','Weight','وزن','weight',.1,999],['waist','Waist','دور کمر','cm',.1,300],['arm','Upper arm','دور بازو','cm',.1,200],['chest','Chest','دور سینه','cm',.1,300],['hip','Hips','دور باسن','cm',.1,300],['thigh','Thigh','دور ران','cm',.1,300],['fat','Measured body fat','درصد چربی اندازه‌گیری‌شده','%',0,100]
+];
+const goalCommonTargetSpec=[['goalWaistTarget','Waist target','هدف دور کمر','cm',.1,300],['goalArmTarget','Arm target','هدف دور بازو','cm',.1,200],['goalEventSessions','Sessions planned for event','تعداد جلسات تا رویداد','',1,1000],['goalMobilityDays','Mobility days per week','روزهای تمرین انعطاف در هفته','',1,7],['proteinTarget','Protein target','هدف پروتئین','g',0,999],['carbsTarget','Carbohydrate target','هدف کربوهیدرات','g',0,9999],['dietFatTarget','Fat target','هدف چربی غذایی','g',0,999]];
+function goalCommonInput([k,en,fa,u,min,max],row,isBody=false,prefix='common_'){
+ const v=isBody?trackValue(k,row):row[k],label=tr(en,fa),unit=u==='serves'?tr('portions','وعده'):trackVisibleUnit(u);
+ return '<label><span>'+label+'</span><span class="track-input"><input type="number" inputmode="decimal" name="'+prefix+k+'" min="'+min+'" max="'+max+'" step="'+(['goalEventSessions','goalMobilityDays'].includes(k)?'1':'any')+'" value="'+esc(v??'')+'" placeholder="—"><small>'+unit+'</small></span></label>';
+}
+function goalCommonFields(row,date){
+ const t=tr,g=goalValues(),gc=row.goalCheck||{},water=trackValue('water',row);
+ const card=(h,inner)=>'<article class="track-card"><h3>'+h+'</h3>'+inner+'</article>';
+ return card(t('Today’s nutrition · estimates are optional','تغذیهٔ روزانه · تخمین اختیاری است'),'<small>'+t('Enter amounts only if you know or estimate them. Empty is unrecorded, not zero.','فقط مقداری که می‌دانی یا تخمین زده‌ای ثبت کن؛ خالی یعنی ثبت نشده، نه صفر.')+'</small><div class="track-fields">'+goalCommonFieldsSpec.slice(0,6).map(x=>goalCommonInput(x,row)).join('')+'<label>'+t('Vitamins / supplements taken (optional)','ویتامین‌ها یا مکمل مصرف‌شده (اختیاری)')+'<textarea maxlength="200" name="common_vitamins" rows="2">'+esc(row.vitamins||'')+'</textarea></label></div><small>'+t('Water is recorded once in Daily Water.','آب تنها در بخش مصرف آب روزانه ثبت می‌شود.')+' '+(water===null?'—':trackFormat(water)+' '+t('glasses','لیوان'))+'</small>')+
+ card(t('Body measurements · record only on measured dates','اندازه‌های بدن · فقط در تاریخ اندازه‌گیری'),'<div class="track-fields">'+goalCommonFieldsSpec.slice(6).map(x=>goalCommonInput(x,row,true)).join('')+'</div>')+
+ (g.includes('Mobility')?card(t('Mobility practice','تمرین انعطاف و تحرک'),'<label><select name="common_mobility"><option value="">'+t('Not recorded','ثبت نشده')+'</option><option value="done" '+(gc.mobilityPractice==='done'?'selected':'')+'>'+t('Practised','انجام شد')+'</option><option value="skipped" '+(gc.mobilityPractice==='skipped'?'selected':'')+'>'+t('Not practised','انجام نشد')+'</option></select></label>'):'')+
+ (g.includes(modellingGoal)?card(goalLabel(modellingGoal),'<label class="check-toggle"><input type="checkbox" name="common_modelRecorded" '+(gc.modelRecorded||gc.modelling?.length?'checked':'')+'>'+t('Record today’s practice','ثبت تمرین امروز')+'</label>'+modellingTasks.map(([k,en,fa])=>'<label class="check-toggle"><input type="checkbox" name="common_model_'+k+'" '+(gc.modelling?.includes(k)?'checked':'')+'>'+t(en,fa)+'</label>').join('')):'')+
+ '<details class="track-card"><summary>'+t('Optional measurable targets','هدف‌های عددی اختیاری')+'</summary><small>'+t('Enter your own or your coach’s targets, not calculated fitness scores.','عدد هدف خودت یا مربی را وارد کن؛ امتیاز آمادگی نیست.')+'</small><div class="track-fields">'+goalCommonTargetSpec.filter(([k])=>!k.startsWith('goal')||k==='goalArmTarget'&&g.includes('Muscle gain')||k==='goalWaistTarget'&&g.includes('Fat loss')||k==='goalEventSessions'&&g.includes('Event')||k==='goalMobilityDays'&&g.includes('Mobility')).map(x=>goalCommonInput(x,db.profile,false,'target_')).join('')+'</div></details>';
+}
+function goalCommonSubmit(form,row){
+ for(const [i,spec] of goalCommonFieldsSpec.entries()){
+  const el=form.elements['common_'+spec[0]];if(!el||el.value===el.defaultValue)continue;const n=dashNum(el.value);
+  if(i>=6)trackStore(row,spec[0],n);else row[spec[0]]=n??'';
+ }
+ if(form.elements.common_vitamins&&form.elements.common_vitamins.value!==form.elements.common_vitamins.defaultValue)row.vitamins=form.elements.common_vitamins.value.trim();
+ for(const [k] of goalCommonTargetSpec){const el=form.elements['target_'+k];if(el&&el.value!==el.defaultValue)db.profile[k]=dashNum(el.value)??'';}
+ const gc={...(row.goalCheck||{})};
+ if(form.elements.common_mobility){const v=form.elements.common_mobility.value;if(v)gc.mobilityPractice=v;else delete gc.mobilityPractice;}
+ if(form.elements.common_modelRecorded){const done=modellingTasks.map(([k])=>k).filter(k=>form.elements['common_model_'+k]?.checked);if(form.elements.common_modelRecorded.checked||done.length){gc.modelRecorded=true;gc.modelling=done;}else{delete gc.modelRecorded;delete gc.modelling;}}
+ if(Object.keys(gc).length)row.goalCheck=gc;
+}
+function goalCommonTrends(date){
+ const t=tr,goals=goalVisibleOrder.filter(g=>goalValues().includes(g)),first=goalWeek(date),start=goalStartDate()||first,per=dashNum(db.profile.daysPerWeek)||selectedDays().length;
+ const logs=db.logs.filter(x=>x.date===date&&wpSessionPerformed(x)),sets=logs.flatMap(x=>x.sets||[]),daily=sets.length?goalValid(sets.filter(x=>!x.skipped).length/sets.length*100):null;
+ const weekly=per>0?goalValid(goalDone(first,date)/per*100):null;
+ let rows=goals.map(g=>{let [v,label]=goalReportValue(g,date),color=goalColors[goalVisibleOrder.indexOf(g)],days=Array.from({length:28},(_,i)=>roadmapISO(journeyAdd(journeyDate(date),i-27))).filter(d=>d>=start),dates=g==='Muscle gain'||g==='Fat loss'?trackEntries(g==='Muscle gain'?'arm':'waist').map(([d])=>d).filter(d=>days.includes(d)).sort():days,values=[...new Set(dates)].map(d=>[d,goalReportValue(g,d)[0]]).filter(([,n])=>n!==null);return '<div class="goal-detail-chart"><div><b style="color:'+color+'">'+goalLabel(g)+' · '+goalPercent(v)+'</b><small>'+label+'</small></div>'+goalSpark(values,label,0,100,28,color)+'</div>'}).join('');
+ return '<article class="track-card"><h3>'+t('Progress overview','نمای کلی پیشرفت')+'</h3><div class="roadmap-stats"><div><small>'+t('Today · completed sets','امروز · ست‌های انجام‌شده')+'</small><b>'+goalPercent(daily)+'</b></div><div><small>'+t('This week · training plan','هفته · اجرای تمرین')+'</small><b>'+goalPercent(weekly)+'</b></div><div><small>'+t('Training days since start','روزهای تمرین از شروع')+'</small><b>'+trackFormat(goalDone(start,date))+'</b></div></div>'+rows+'<small>'+t('Different measures for each goal. None is a medical fitness assessment.','برای هر هدف معیار جداست؛ هیچ‌کدام ارزیابی پزشکی آمادگی نیست.')+'</small></article>';
+}
 function goalDashboardBMI(weight){
  return fitnessSummary(weight,trackEntries('height')[0]?.[1]??db.profile.height,true)||'<div class="metric bmi-preview"><h3>'+tr('BMI','شاخص وزن بدن (BMI)')+'</h3><small>'+tr('Available for adults with height, weight and age recorded.','برای بزرگسالان، با ثبت سن، قد و وزن نمایش داده می‌شه.')+'</small></div>';
 }

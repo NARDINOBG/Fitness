@@ -41,7 +41,7 @@ function journeySetEstimate(form){
 function journeyClearEstimate(){delete db.journeyEstimate;save();journeyRefresh('journey-settings')}
 function journeyRefresh(focus){dashboard();document.getElementById(focus)?.focus({preventScroll:true})}
 function journeyChoose(k){journeyTab=k;journeyRefresh('journey-tab-'+k)}
-function journeyEdit(i){go('Profile');editStep(i)}
+function journeyEdit(i){fitnessOpenEdit(i)}
 let journeyTab='body';
 function journeyPicture(kind,p){
   const current=kind==='current';

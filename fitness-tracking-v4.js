@@ -48,12 +48,14 @@ function trackEntries(key,period=0){
 function trackDateLabel(date){return new Intl.DateTimeFormat(db.language==='fa'?'fa-IR':'en-AU',{dateStyle:'medium',timeZone:'UTC'}).format(journeyDate(date))}
 function trackFormat(n){return new Intl.NumberFormat(db.language==='fa'?'fa-IR':'en-AU',{maximumFractionDigits:2}).format(n)}
 function trackEntryHint(){return '<div class="track-entry" dir="'+tr('ltr','rtl')+'"><div><b>'+tr('Log & track','ثبت و پیگیری')+'</b><small>'+tr('Body measurements, nutrition and activity in one place','اندازه‌های بدن، تغذیه و فعالیت در یک‌جا')+'</small></div><button type="button" class="primary" onclick="openTracking()">'+tr('Open log','ورود به ثبت و پیگیری')+'</button></div>'}
-function openTracking(group,metric){
- if(group&&Object.hasOwn(trackGroups,group)){trackState.group=group;trackState.metric=metric||trackDefaults[group];trackState.date=todayISO()}
+function openTracking(group,metric,date=todayISO()){
+ const origin=fitnessView();
+ if(group&&Object.hasOwn(trackGroups,group)){trackState.group=group;trackState.metric=metric||trackDefaults[group];trackState.date=journeyDate(date)&&date<=todayISO()?date:todayISO()}
  trackSnapshot();
- go('Tracking');window.scrollTo(0,0);
+ go('Tracking',origin);window.scrollTo(0,0);
  if(metric)requestAnimationFrame(()=>{const input=document.getElementById('track-field-'+metric);input?.scrollIntoView({block:'center'});input?.focus({preventScroll:true})})
 }
+function openWaterLog(date=todayISO()){openTracking('food','water',date)}
 function trackSetGroup(g){
  if(!Object.hasOwn(trackGroups,g))return;
  trackState.group=g;trackState.metric=trackDefaults[g];trackSnapshot();trackingPage();document.getElementById('track-tab-'+g)?.focus({preventScroll:true});
@@ -79,8 +81,8 @@ function trackSubmit(form){
    if(n===null&&el.value!=='')return;
    trackStore(row,key,n);count++;
  });
- if(count){db.daily[d]=row;save()}
- trackDrafts.delete(id);trackingPage();
+ if(count){db.daily[d]=row;if(!save())return}
+ trackDrafts.delete(id);if(fitnessBackStack.length){fitnessReturn('Dashboard');return}trackingPage();
  const msg=document.getElementById('track-msg');msg.textContent=count?tr('Saved for ','ذخیره شد برای ')+trackDateLabel(d):tr('No changes to save','تغییری برای ذخیره نیست');
  document.getElementById('track-save')?.focus({preventScroll:true});
 }
