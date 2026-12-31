@@ -64,26 +64,38 @@ function trackSelectDate(d){
  if(!journeyDate(d)||d>todayISO()){document.getElementById('track-date').value=trackState.date;return}
  trackState.date=d;trackSnapshot();trackingPage();document.getElementById('track-date')?.focus({preventScroll:true});
 }
+function trackNumericText(value){return String(value??'').trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632))).replace(/[٫،,]/g,'.')}
+function trackLocalizedValue(value){const n=trackNumericText(value);return db.language==='fa'?n.replace(/[0-9]/g,c=>'۰۱۲۳۴۵۶۷۸۹'[Number(c)]).replace(/\./g,'٫'):n}
+function trackLocalizedNumberInput(el){
+ const display=trackLocalizedValue(el.value),at=el.selectionStart;if(display!==el.value){el.value=display;if(at!==null)try{el.setSelectionRange(at,at)}catch{}}
+ el.setCustomValidity('');
+}
+function trackValidatedNumber(el,min,max,required=false){
+ const raw=trackNumericText(el.value),n=raw===''?null:Number(raw);
+ const valid=raw===''?!required:/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)&&Number.isFinite(n)&&(min==null||n>=min)&&(max==null||n<=max);
+ el.setCustomValidity(valid?'':tr('Enter a valid number in the allowed range.','عدد معتبر در محدودهٔ مجاز وارد کن.'));if(!valid)el.reportValidity();
+ return {ok:valid,value:n};
+}
 function trackDraftInput(el){
  const k=trackState.date+'|'+trackState.group,obj=trackDrafts.get(k)||{};
- obj[el.name]=el.value;trackDrafts.set(k,obj);
+ if(el.type==='text')trackLocalizedNumberInput(el);obj[el.name]=el.type==='text'?trackNumericText(el.value):el.value;trackDrafts.set(k,obj);
  const msg=document.getElementById('track-msg');if(msg)msg.textContent=tr('Unsaved changes','تغییرات ذخیره نشده');
 }
 function trackSubmit(form){
- if(!form.reportValidity()||!journeyDate(trackState.date)||trackState.date>todayISO())return;
- const d=trackState.date,g=trackState.group,id=d+'|'+g,changes=trackDrafts.get(id)||{};
- const fields=trackGroups[g], row={...(db.daily[d]||{})};
- let count=0;
- fields.forEach(([key])=>{
-   const el=form.elements[key];
-   if(!Object.hasOwn(changes,key)&&el.value===String(trackValue(key,row)??''))return;
-   const n=dashNum(el.value);
-   if(n===null&&el.value!=='')return;
-   trackStore(row,key,n);count++;
- });
- if(count){db.daily[d]=row;if(!save())return}
+ if(!journeyDate(trackState.date)||trackState.date>todayISO())return;
+ const d=trackState.date,g=trackState.group,id=d+'|'+g,changes=trackDrafts.get(id)||{},fields=trackGroups[g],row={...(db.daily[d]||{})};
+ if(g==='body'&&!goalMeasurementEditable(d,row))return;
+ if(!form.reportValidity())return;
+ const values=[];for(const [key,en,fa,u,min,max] of fields){
+  const el=form.elements[key];if(!el||el.disabled)continue;
+  const raw=trackNumericText(el.value),old=trackNumericText(trackValue(key,row)??''),required=g==='body'&&goalSizeKeys.includes(key),v=trackValidatedNumber(el,min,max,required);
+  if(!v.ok)return;
+  if(Object.hasOwn(changes,key)||raw!==old)values.push([key,v.value]);
+ }
+ for(const [key,value] of values)trackStore(row,key,value);
+ if(values.length){db.daily[d]=row;if(!save())return}
  trackDrafts.delete(id);if(fitnessBackStack.length||workoutReportReturnDate()){fitnessReturn('Dashboard');return}trackingPage();
- const msg=document.getElementById('track-msg');msg.textContent=count?tr('Saved for ','ذخیره شد برای ')+trackDateLabel(d):tr('No changes to save','تغییری برای ذخیره نیست');
+ const msg=document.getElementById('track-msg');msg.textContent=values.length?tr('Saved for ','ذخیره شد برای ')+trackDateLabel(d):tr('No changes to save','تغییری برای ذخیره نیست');
  document.getElementById('track-save')?.focus({preventScroll:true});
 }
 function trackEditDate(date){

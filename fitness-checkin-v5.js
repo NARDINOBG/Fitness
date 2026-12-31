@@ -234,7 +234,7 @@ function checkinPage(){
 function checkSubmit(form){
  if(!form.reportValidity()||!checkValidDate(checkDate))return;
  const d=checkDate,row={...(db.daily[d]||{})},mode=routineMode;
- if(mode==='goals')goalCommonSubmit(form,row,d);
+ if(mode==='goals'&&!goalCommonSubmit(form,row,d))return;
  let workoutData=false;
  for(const k of ['waterBefore','waterDuring','water','sleep','sleepQuality','restHours','restQuality']){
   const field=form.elements[k];if(!field)continue;

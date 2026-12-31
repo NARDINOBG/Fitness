@@ -160,7 +160,7 @@ const goalCommonFieldsSpec=[
 const goalCommonTargetSpec=[['goalWaistTarget','Waist target','هدف دور کمر','cm',.1,300],['goalArmTarget','Arm target','هدف دور بازو','cm',.1,200],['goalEventSessions','Sessions planned for event','تعداد جلسات تا رویداد','',1,1000],['goalMobilityDays','Mobility days per week','روزهای تمرین انعطاف در هفته','',1,7],['proteinTarget','Protein target','هدف پروتئین','g',0,999],['carbsTarget','Carbohydrate target','هدف کربوهیدرات','g',0,9999],['dietFatTarget','Fat target','هدف چربی غذایی','g',0,999]];
 function goalCommonInput([k,en,fa,u,min,max],row,isBody=false,prefix='common_'){
  const v=isBody?trackValue(k,row):row[k],label=tr(en,fa),unit=u==='serves'?tr('portions','وعده'):trackVisibleUnit(u);
- return '<label><span>'+label+'</span><span class="track-input"><input type="number" inputmode="decimal" name="'+prefix+k+'" min="'+min+'" max="'+max+'" step="'+(['goalEventSessions','goalMobilityDays'].includes(k)?'1':'any')+'" value="'+esc(v??'')+'" placeholder="—"><small>'+unit+'</small></span></label>';
+ return '<label><span>'+label+'</span><span class="track-input"><input type="'+(isBody?'text':'number')+'" inputmode="decimal" name="'+prefix+k+'" min="'+min+'" max="'+max+'" step="'+(['goalEventSessions','goalMobilityDays'].includes(k)?'1':'any')+'" value="'+esc(isBody?trackLocalizedValue(v??''):v??'')+'" placeholder="—" '+(isBody?'required oninput="trackLocalizedNumberInput(this)"':'')+'><small>'+unit+'</small></span></label>';
 }
 
 const goalSizeKeys=['weight','waist','hip','chest','arm','thigh'];
@@ -175,10 +175,15 @@ function goalMeasurementDue(date=todayISO()){
  const latest=goalSizeDates(roadmapISO(journeyAdd(journeyDate(date),-1))).at(-1);
  return latest?roadmapISO(journeyAdd(journeyDate(latest),7)):(goalStartDate()||date);
 }
-function goalMeasurementsNeeded(date=todayISO()){return !goalSizeDates(date).includes(date)&&date>=goalMeasurementDue(date)}
+function goalMeasurementEditable(date,row=db.daily[date]||{}){return date===todayISO()&&(goalSizeComplete(row)||(!goalSizeDates(date).includes(date)&&date>=goalMeasurementDue(date)))}
+function goalMeasurementStatus(today=todayISO()){
+ const completed=goalSizeDates(today).includes(today),due=completed?roadmapISO(journeyAdd(journeyDate(today),7)):goalMeasurementDue(today);
+ return {due,label:due<today?tr('Overdue since','معوق از تاریخ'):due===today?tr('Measurement due today','موعد اندازه‌گیری امروز'):tr('Next measurement','اندازه‌گیری بعدی')};
+}
+function goalMeasurementsNeeded(date=todayISO()){return date===todayISO()&&!goalSizeDates(date).includes(date)&&date>=goalMeasurementDue(date)}
 function goalBodyMeasurementFields(row,date){
- const t=tr,fields=goalSizeKeys.map(k=>goalCommonFieldsSpec.find(x=>x[0]===k)),due=goalMeasurementDue(date),complete=goalSizeComplete(row),baselineAlready=!complete&&goalSizeDates(date).includes(date),enabled=complete||!baselineAlready&&date>=due,shownDue=complete||baselineAlready?roadmapISO(journeyAdd(journeyDate(date),7)):due,label=t('Measurements & sizes','اندازه‌ها و سایزها');
- return '<article class="track-card goal-measurement-date"><h3>'+label+'</h3><div class="goal-measurement-meta"><div><small>'+t('Entry date','تاریخ ثبت')+'</small><b>'+trackDateLabel(date)+'</b></div><div><small>'+t(complete||baselineAlready?'Next measurement':'Measurement due',complete||baselineAlready?'موعد بعدی':'تاریخ مشخص اندازه‌ها')+'</small><b>'+trackDateLabel(shownDue)+'</b></div></div>'+(enabled?'':'<small class="goal-lock-label">'+(baselineAlready?t('Starting measurements are already recorded.','اندازه‌های اولیه از پروفایل ثبت شده‌اند.'):t('Available on the measurement date.','در تاریخ مشخص فعال می‌شود.'))+'</small>')+'<fieldset class="track-fields goal-size-fields" '+(enabled?'':'disabled')+'>'+fields.map(x=>goalCommonInput(x,row,true).replace('type="number"','type="number" required')).join('')+'</fieldset></article>';
+ const t=tr,fields=goalSizeKeys.map(k=>goalCommonFieldsSpec.find(x=>x[0]===k)),enabled=goalMeasurementEditable(date,row),status=goalMeasurementStatus(),label=t('Measurements & sizes','اندازه‌ها و سایزها');
+ return '<article class="track-card goal-measurement-date"><h3>'+label+'</h3><div class="goal-measurement-meta"><div><small>'+t('Entry date','تاریخ ثبت')+'</small><b>'+trackDateLabel(date)+'</b></div><div><small>'+status.label+'</small><b>'+trackDateLabel(status.due)+'</b></div></div>'+(enabled?'':'<small class="goal-lock-label">'+(date!==todayISO()?t('Past records are read-only.','تاریخ‌های گذشته فقط برای مشاهده‌اند.'):t('Available on the measurement date.','در موعد اندازه‌گیری فعال می‌شود.'))+'</small>')+'<fieldset class="track-fields goal-size-fields" '+(enabled?'':'disabled')+'>'+fields.map(x=>goalCommonInput(x,row,true)).join('')+'</fieldset></article>';
 }
 // Original schematic figures: reference positions illustrate the scale; they are not clinical norms.
 const mobilityTests=[
@@ -242,8 +247,11 @@ function goalTargetSettings(){
 function goalSaveTargets(form){if(!form.reportValidity())return;const y=window.scrollY;for(const [k] of goalCommonTargetSpec){const el=form.elements['target_'+k];if(el)db.profile[k]=dashNum(el.value)??'';}if(save()){roadmapProfileEdited();wizard();requestAnimationFrame(()=>window.scrollTo(0,y));}}
 function goalCommonFields(row,date){return goalBodyMeasurementFields(row,date)+mobilitySection(row,date);}
 function goalCommonSubmit(form,row,date=todayISO()){
- if(goalSizeComplete(row)||!goalSizeDates(date).includes(date)&&date>=goalMeasurementDue(date))for(const k of goalSizeKeys){const el=form.elements['common_'+k];if(!el||el.disabled)continue;const n=dashNum(el.value);if(n!==null&&n>0)trackStore(row,k,n);}
- mobilitySubmit(form,row,date);
+ if(goalMeasurementEditable(date,row)){
+  const values=[];for(const k of goalSizeKeys){const el=form.elements['common_'+k],spec=goalCommonFieldsSpec.find(x=>x[0]===k);if(!el||el.disabled)return false;const v=trackValidatedNumber(el,spec[4],spec[5],true);if(!v.ok)return false;values.push([k,v.value]);}
+  for(const [k,v] of values)trackStore(row,k,v);
+ }
+ mobilitySubmit(form,row,date);return true;
 }
 function goalCommonTrends(date){
  const t=tr,goals=goalVisibleOrder.filter(g=>goalValues().includes(g)),first=goalWeek(date),start=goalStartDate()||first,per=dashNum(db.profile.daysPerWeek)||selectedDays().length;
