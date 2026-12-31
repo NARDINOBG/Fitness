@@ -128,7 +128,7 @@ function wpRecord(form){
  const i=s.exercise,x=s.plan[i],n=wpSets(i).length;
  if(Number(form.dataset.set)!==n)return;
  const {reps:base}=wpSetDefaults(x,n),extra=0;
- const enteredWeight=wpReadValue(form.elements.load,'load');if(enteredWeight===undefined)return;
+ const enteredWeight=wpReadValue(form.elements.load,'load');if(enteredWeight===undefined)return;if(!wpIsBody(s,x)&&enteredWeight===null){form.elements.load.setCustomValidity(tr('Enter the weight you used (0 if no added load).','وزنه‌ای که استفاده کردی وارد کن (اگر وزنه نداشتی، صفر).'));form.elements.load.reportValidity();return;}
  const weight=wpIsBody(s,x)?'Bodyweight':enteredWeight===null?null:s.loadUnit==='lb'?enteredWeight/wpLbPerKg:enteredWeight;
  s.sets.push({exercise:x[0],exerciseIndex:i,setNumber:n+1,reps:base,prescribedReps:base,repsSource:'prescribed',extraReps:extra,weight,enteredWeight,weightUnit:s.loadUnit,skipped:false});
  if(s.drafts)delete s.drafts[i+':'+n];
@@ -289,6 +289,26 @@ function wpSetTable(i,count){
  const rail=withScroll?'<input class="wp-set-rail" type="range" min="0" max="100" step="1" value="0" aria-label="'+tr('Scroll sets','اسکرول ست‌ها')+'" oninput="wpSetRailMove(this)">':'';
  return '<div class="wp-set-table wp-coach-table'+(body?' wp-set-body':'')+(withScroll?' wp-scrollable':'')+'">'+heading+'<div class="wp-set-viewport"><div class="wp-set-scroll" tabindex="'+(withScroll?'0':'-1')+'" aria-label="'+tr('Set rows','ردیف ست‌ها')+'" onscroll="wpSetRail(this)" onwheel="wpSetWheel(event,this)" ontouchstart="wpStopSetMotion(this)" onkeydown="if(event.target===this)wpStopSetMotion(this)">'+rows+'</div>'+rail+'</div></div>';
 }
+function wpPendingSets(){
+ return wpUnfinished().map(i=>({i,name:wpName(session.plan[i]),first:wpSets(i).length+1,last:wpSetCount(session.plan[i]),count:wpRemaining(i)}));
+}
+function wpPendingFinishDialog(){
+ const t=tr;
+ return '<dialog id="wp-pending-finish" aria-labelledby="wp-pending-title" style="max-width:min(92vw,480px);width:100%;padding:18px"><h3 id="wp-pending-title">'+t('Unfinished sets','ست‌های ناتمام')+'</h3><p id="wp-pending-message"></p><div id="wp-pending-list" style="display:grid;gap:8px"></div><div class="wp-actions" style="margin-top:12px"><button type="button" onclick="this.closest(\'dialog\').close()">'+t('Continue workout','ادامهٔ تمرین')+'</button></div></dialog>';
+}
+function wpRequestFinish(){
+ if(session?.stage!==2)return;
+ const pending=wpPendingSets(),total=pending.reduce((n,x)=>n+x.count,0);
+ if(total===0){session.stage=3;wpEndRest();wpSave();workout();return}
+ const dialog=document.getElementById('wp-pending-finish');if(!dialog)return;
+ dialog.querySelector('#wp-pending-message').textContent=total+' '+tr('sets remain. Complete or explicitly skip each before ending today’s session.','ست باقی‌مانده است. قبل از پایان جلسه، آن‌ها را انجام بده یا از ادامهٔ حرکت انصراف بده.');
+ dialog.querySelector('#wp-pending-list').innerHTML=pending.map(x=>'<button type="button" onclick="wpJumpPending('+x.i+')" style="display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start"><b>'+esc(x.name)+'</b><span>'+tr('Set','ست')+' '+(x.first===x.last?x.first:x.first+'–'+x.last)+' · '+x.count+' '+tr('remaining','باقی‌مانده')+'</span></button>').join('');
+ if(!dialog.open)dialog.showModal();
+}
+function wpJumpPending(i){
+ if(session?.stage!==2||!wpRemaining(i))return;
+ document.getElementById('wp-pending-finish')?.close();wpSelect(i);
+}
 function wpMain(){
  const s=session,i=s.exercise,x=s.plan[i],count=wpSetCount(x);
  const list=s.plan.map((move,j)=>{
@@ -297,11 +317,11 @@ function wpMain(){
  }).join('');
  const timer=wpRestRemaining()>0?'<div id="wp-clock" class="wp-rest" role="timer"><small>'+tr('Rest before the next set','استراحت پیش از ست بعدی')+'</small><div class="wp-clock-readout" dir="ltr"><strong>'+wpRestRemaining()+'</strong><span>'+tr('sec','ثانیه')+'</span></div><small class="wp-warning" hidden>'+tr('Five seconds or less','پنج ثانیه یا کمتر')+'</small></div>':'';
  const visual=x?.[0]==='Bird Dog'?'<p class="wp-guide">'+tr('Demonstration under review','نمایش حرکت در دست بازبینی')+'</p>':(typeof workoutMotionDemo==='function'&&workoutMotionDemo(x))||(typeof workoutExerciseGraphic==='function'?workoutExerciseGraphic(x)||'':'');
- return '<nav class="wp-moves wp-photo-nav" style="--wp-tiles:'+s.plan.length+'" aria-label="'+tr('Exercises','حرکت‌ها')+'">'+list+'</nav>'+timer+'<section class="wp-card wp-move-card"><h3>'+esc(wpName(x))+'</h3>'+visual+wpGuideDetails(false)+wpSetTable(i,count)+'</section>'+wpSkipDialog();
+ return '<nav class="wp-moves wp-photo-nav" style="--wp-tiles:'+s.plan.length+'" aria-label="'+tr('Exercises','حرکت‌ها')+'">'+list+'</nav>'+timer+'<section class="wp-card wp-move-card"><h3>'+esc(wpName(x))+'</h3>'+visual+wpGuideDetails(false)+wpSetTable(i,count)+'</section><button type="button" class="wp-finish-review" style="width:100%;margin-top:10px;border-color:#b6ef59;color:#b6ef59" onclick="wpRequestFinish()">'+tr('Finish today’s workout','پایان جلسهٔ تمرینی امروز')+'</button>'+wpSkipDialog()+wpPendingFinishDialog();
 }
 function wpSummary(){
  const s=session,sets=s.sets,total=s.plan.reduce((n,x)=>n+wpSetCount(x),0),finished=sets.filter(x=>!x.skipped).length;
- return '<p>'+tr('Completed sets: ','ست‌های انجام‌شده: ')+finished+' / '+total+' · '+tr('Skipped: ','رد شد: ')+(sets.length-finished)+'</p><ul>'+sets.map(r=>'<li>'+esc(wpName(s.plan[r.exerciseIndex]||[r.exercise]))+' · '+tr('Set','ست')+' '+(r.setNumber||'—')+' · '+(r.skipped?tr('Skipped','رد شد')+((wpSkipReason(r.reasonCode)||r.reason)?' · '+esc(wpSkipReason(r.reasonCode)||r.reason):''):r.reps+' '+(r.repsSource==='prescribed'?tr('planned reps','تکرار برنامه') : tr('reps','تکرار'))+(r.extraReps?' ('+tr('extra','اضافه')+': '+r.extraReps+')':'')+(workoutWeightText(r.weight,r)?' · '+workoutWeightText(r.weight,r):''))+'</li>').join('')+'</ul><button type="button" class="primary" onclick="wpFinish()">'+tr('Finish session','اتمام جلسهٔ تمرینی')+'</button>';
+ return '<p>'+tr('Completed sets: ','ست‌های انجام‌شده: ')+finished+' / '+total+' · '+tr('Skipped: ','رد شد: ')+(sets.length-finished)+'</p><ul>'+sets.map(r=>'<li>'+esc(wpName(s.plan[r.exerciseIndex]||[r.exercise]))+' · '+tr('Set','ست')+' '+(r.setNumber||'—')+' · '+(r.skipped?tr('Skipped','رد شد')+((wpSkipReason(r.reasonCode)||r.reason)?' · '+esc(wpSkipReason(r.reasonCode)||r.reason):''):r.reps+' '+(r.repsSource==='prescribed'?tr('planned reps','تکرار برنامه') : tr('reps','تکرار'))+(r.extraReps?' ('+tr('extra','اضافه')+': '+r.extraReps+')':'')+(workoutWeightText(r.weight,r)?' · '+workoutWeightText(r.weight,r):''))+'</li>').join('')+'</ul><button type="button" class="primary" onclick="wpFinish()">'+tr('Finish today’s workout','پایان جلسهٔ تمرینی امروز')+'</button>';
 }
 function wpFinish(){
  if(session?.stage!==4||wpUnfinished().length||!(session.warm.coolDone||session.warm.cool?.length===3))return;
@@ -317,11 +337,11 @@ function workoutPlayer(){
  if(!s.playerId){s.playerId=wpID();s.warm=s.warm||{};wpSave();}
  if(s.stage===1){s.stage=0;wpSave();}
  if(!s.loadUnit){s.loadUnit=db.profile.weightUnit==='lb'?'lb':'kg';wpSave();}
- const title=[null,null,tr('Main exercises','حرکت‌های اصلی'),tr('Cool-down','سردکردن'),tr('Session summary','خلاصهٔ جلسه')][s.stage];
+ const title=[null,null,tr('Main exercises','حرکت‌های اصلی'),tr('Finish today’s workout','پایان جلسهٔ تمرینی امروز'),tr('Session summary','خلاصهٔ جلسه')][s.stage];
  let inside='';
  if(s.stage===0)inside=(typeof workoutMuscleOverview==='function'?workoutMuscleOverview(s.plan)||'':'<p>'+s.plan.map(x=>esc(wpName(x))).join(' · ')+'</p>')+'<button type="button" class="primary wp-tap" onclick="wpTapGo()">'+tr('Tap to go','بزن بریم')+'</button>'+wpGuideDetails(true)+'<details class="wp-guide wp-breath-guide"><summary>'+tr('Breathing','تنفس')+'</summary><p>'+tr('For these exercises, breathe out during effort and in as you return. Keep breathing naturally.','در حرکت‌های این جلسه، موقع فشار بازدم و موقع برگشت دم. نفس رو حبس نکن.')+'</p></details>';
  else if(s.stage===2)inside=wpMain();
- else if(s.stage===3)inside='<div class="wp-card">'+wpTodayGuide(true)+(Number.isInteger(s.lastSkippedExercise)?'<button type="button" onclick="wpRestoreSets('+s.lastSkippedExercise+','+wpSkippedStart(wpSets(s.lastSkippedExercise))+')">'+tr('Undo last skip','برگرداندن آخرین رد کردن')+'</button> ':'')+'<button type="button" class="primary" onclick="wpCoolDone()">'+tr('Continue to summary','ادامه به خلاصه')+'</button></div>';
+ else if(s.stage===3)inside='<div class="wp-card">'+wpTodayGuide(true)+(Number.isInteger(s.lastSkippedExercise)?'<button type="button" onclick="wpRestoreSets('+s.lastSkippedExercise+','+wpSkippedStart(wpSets(s.lastSkippedExercise))+')">'+tr('Undo last skip','برگرداندن آخرین رد کردن')+'</button> ':'')+'<button type="button" class="primary" onclick="wpCoolDone()">'+tr('Cool-down done · summary','اتمام سردکردن · خلاصهٔ جلسه')+'</button></div>';
  else if(s.stage===4)inside=wpSummary();
  app.innerHTML='<section class="workout-player" dir="'+tr('ltr','rtl')+'"><div class="wp-head wp-head-compact"><button type="button" onclick="wpBack()">'+tr('Back','بازگشت')+'</button>'+(title?'<h2>'+title+'</h2>':'')+'</div>'+(s.previewOnly?'<div class="wp-preview"><strong>'+tr('Test only · nothing saved','فقط تست · چیزی ثبت نمی‌شود')+'</strong><button type="button" onclick="wpExitPreview()">'+tr('Exit test','خروج از تست')+'</button></div>':'')+inside+'<p class="warn">'+tr('Stop if you experience pain, dizziness, chest discomfort or unusual breathlessness.','در صورت درد، سرگیجه، ناراحتی در قفسهٔ سینه یا تنگی نفس غیرعادی تمرین را متوقف کن.')+'</p></section>';
  if(s.stage===2){
