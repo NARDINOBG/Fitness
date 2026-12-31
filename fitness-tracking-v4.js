@@ -82,7 +82,7 @@ function trackSubmit(form){
    trackStore(row,key,n);count++;
  });
  if(count){db.daily[d]=row;if(!save())return}
- trackDrafts.delete(id);if(fitnessBackStack.length){fitnessReturn('Dashboard');return}trackingPage();
+ trackDrafts.delete(id);if(fitnessBackStack.length||workoutReportReturnDate()){fitnessReturn('Dashboard');return}trackingPage();
  const msg=document.getElementById('track-msg');msg.textContent=count?tr('Saved for ','ذخیره شد برای ')+trackDateLabel(d):tr('No changes to save','تغییری برای ذخیره نیست');
  document.getElementById('track-save')?.focus({preventScroll:true});
 }

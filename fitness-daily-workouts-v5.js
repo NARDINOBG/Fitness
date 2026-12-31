@@ -25,15 +25,8 @@ function workoutWeightText(weight,row){
  weight==='Bodyweight'?tr('Bodyweight','وزن بدن'):typeof weight==='string'?esc(weight):'';
 }
 function workoutReadOnly(log){
- const sets=Array.isArray(log.sets)?log.sets:[];
- const actions=sets.map(x=>{
-  const info=x.skipped?tr('Skipped','انجام نشد')+((wpSkipReason(x.reasonCode)||x.reason)?' · '+esc(wpSkipReason(x.reasonCode)||x.reason):''):
-    (Number.isFinite(x.actualHoldSeconds)?esc(x.actualHoldSeconds)+' '+tr('sec','ثانیه'):Number.isFinite(x.reps)?esc(x.reps)+' '+(x.repsSource==='prescribed'?tr('planned reps','تکرار برنامه'):tr('reps','تکرار')):'')+(workoutWeightText(x.weight,x)?' · '+workoutWeightText(x.weight,x):'');
-  return '<li><strong>'+esc(workoutExerciseName(x.exercise))+'</strong> · '+info+'</li>';
- }).join('');
- const movements=Array.isArray(log.plan)&&log.plan.length?'<p>'+tr('Movements in this session: ','حرکت‌های این جلسه: ')+log.plan.filter(Array.isArray).map(x=>esc(workoutExerciseName(x))).join(' · ')+'</p>':'';
- const loc=workoutLocationLabel(log.location);
- return (loc?'<p>'+tr('Location: ','محل: ')+loc+'</p>':'')+movements+(actions?'<ul>'+actions+'</ul>':'<p>'+tr('No sets were recorded for this session.','ستّی برای این جلسه ثبت نشده.')+'</p>');
+ const t=tr,loc=workoutLocationLabel(log.location);
+ return (loc?'<small>'+t('Location: ','محل: ')+loc+'</small>':'')+workoutReportExercises(log);
 }
 function workoutSavedDetails(log){
  const sets=Array.isArray(log.sets)?log.sets:[];
@@ -71,8 +64,8 @@ function workoutPersonalRecords(){
  for(const l of actual)for(const x of l.sets||[]){if(!x||x.skipped||typeof x.exercise!=='string')continue;
  if(Number.isFinite(x.weight)&&x.weight>0&&(!strength||x.weight>strength.row.weight))strength={row:x,date:l.date};
  if(Number.isFinite(x.actualHoldSeconds)&&x.actualHoldSeconds>0&&(!endurance||x.actualHoldSeconds>endurance.row.actualHoldSeconds))endurance={row:x,date:l.date};}
- const fmt=v=>new Intl.NumberFormat(t('en-AU','fa-IR'),{maximumFractionDigits:1}).format(v),record=(label,r,field,unit)=>'<span style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0" title="'+(r?esc(workoutExerciseName(r.row.exercise)+' · '+workoutRowDate(r.date)):'')+'"><small>'+label+'</small><b style="color:#b6ef59;white-space:nowrap">'+(r?fmt(r.row[field])+' '+unit:'— '+unit)+'</b></span>';
- return '<aside class="workout-personal-records" dir="'+t('ltr','rtl')+'" style="margin:10px 0;padding:10px 12px;border:1px solid #42685a;border-radius:12px;background:#153932"><b style="display:block;color:#e0bd78;font-size:12px;margin-bottom:8px">'+t('Personal records','رکوردهای شخصی')+'</b><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:12px">'+record(t('Strength','قدرتی'),strength,'weight',t('kg','کیلوگرم'))+record(t('Endurance','استقامتی'),endurance,'actualHoldSeconds',t('sec','ثانیه'))+'</div></aside>';
+ const fmt=v=>new Intl.NumberFormat(t('en-AU','fa-IR'),{maximumFractionDigits:1}).format(v),record=(label,r,field,unit)=>'<span style="display:flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;white-space:nowrap" title="'+(r?esc(workoutExerciseName(r.row.exercise)+' · '+workoutRowDate(r.date)):'')+'"><small>'+label+'</small><b style="color:#b6ef59;white-space:nowrap">'+(r?fmt(r.row[field])+' '+unit:'— '+unit)+'</b></span>';
+ return '<aside class="workout-personal-records" dir="'+t('ltr','rtl')+'" style="margin:10px 0;padding:10px 12px;border:1px solid #42685a;border-radius:12px;background:#153932"><b style="display:block;color:#e0bd78;font-size:12px;margin-bottom:8px">'+t('Personal records','رکوردهای شخصی')+'</b><div style="display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;column-gap:20px;row-gap:7px;font-size:12px">'+record(t('Strength','قدرتی'),strength,'weight',t('kg','کیلوگرم'))+record(t('Endurance','استقامتی'),endurance,'actualHoldSeconds',t('sec','ثانیه'))+'</div></aside>';
 }
 function workoutWeekday(date){return new Intl.DateTimeFormat(db.language==='fa'?'fa-IR':'en-AU',{weekday:'long',timeZone:'UTC'}).format(journeyDate(date))}
 function workoutCalendarPage(){

@@ -422,7 +422,7 @@ function wpSummary(){
 }
 function wpFinish(){
  if(session?.stage!==4||wpUnfinished().length||!(session.warm.coolDone||session.warm.cool?.length===3))return;
- if(!wpCaptureEnergy())return;if(!session.previewOnly)wpClear();if(session.drafts)delete session.drafts;
+ if(!wpCaptureEnergy())return;if(session.drafts)delete session.drafts;
  finishLoggedWorkout();
 }
 function wpExitPreview(){if(typeof wallRigUnmount==='function')wallRigUnmount(app);if(!session?.previewOnly)return;session=null;if(wpTimer!==null){clearInterval(wpTimer);wpTimer=null}dailyWorkoutPage()}

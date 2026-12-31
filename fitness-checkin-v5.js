@@ -2,24 +2,87 @@
 let checkDate='';
 try{checkDate=sessionStorage.getItem('fitnessCheckDate')||''}catch{}
 function checkValidDate(d){return !!journeyDate(d)&&d<=todayISO()}
-function checkPending(){return Object.keys(db.daily).filter(d=>checkValidDate(d)&&db.daily[d]?.checkinStatus==='pending'&&db.logs.some(l=>l.date===d&&wpSessionPerformed(l))).sort().reverse()}
+function checkPending(){return Object.keys(db.daily).filter(d=>checkValidDate(d)&&db.daily[d]?.checkinStatus==='pending'&&db.logs.some(l=>l.date===d&&!l.previewOnly&&Array.isArray(l.sets))).sort().reverse()}
 function finishLoggedWorkout(){
  if(!session||session.stage<4)return;
  if(session.previewOnly){finishWorkoutSandbox();return;}
- const date=checkValidDate(session.date)?session.date:todayISO();
- const performed=wpSessionPerformed(session);
- db.logs.push(session);session=null;if(typeof resetDailyLocationAfterFinish==='function')resetDailyLocationAfterFinish(date);
- if(!performed){save();go('Workout');window.scrollTo(0,0);return;}
- const row=db.daily[date]||(db.daily[date]={});
- if(row.checkinStatus!=='done')row.checkinStatus='pending';
- save();openCheckin(date,'workout');
+ const date=checkValidDate(session.date)?session.date:todayISO(),log=session;
+ if(!db.logs.some(l=>l.playerId&&l.playerId===log.playerId))db.logs.push(log);
+ const row=db.daily[date]||(db.daily[date]={});row.checkinStatus='pending';
+ if(typeof resetDailyLocationAfterFinish==='function')resetDailyLocationAfterFinish(date);
+ if(!save()){wpSave();return}
+ wpClear();session=null;openCheckin(date,'workout');
 }
 function openCheckin(date,mode='workout'){
  if(mode==='water'){openWaterLog(date);return}const origin=fitnessView();
- routineMode=routineModes.includes(mode)?mode:'workout';
- checkDate=checkValidDate(date)?date:todayISO();
+ const next=routineModes.includes(mode)?mode:'workout';
+ if(page==='CheckIn'&&routineMode!==next)fitnessBackStack.push(origin);
+ routineMode=next;checkDate=checkValidDate(date)?date:todayISO();
  try{sessionStorage.setItem('fitnessCheckDate',checkDate);sessionStorage.setItem('tanfitRoutineMode',routineMode)}catch{}
  go('CheckIn',origin);window.scrollTo(0,0);
+}
+function workoutReportReturnDate(){
+ try{const d=sessionStorage.getItem('fitnessWorkoutReportReturn');return checkValidDate(d)&&db.logs.some(l=>l.date===d&&!l.previewOnly)?d:''}catch{return ''}
+}
+function workoutReportClearReturn(){try{sessionStorage.removeItem('fitnessWorkoutReportReturn')}catch{}}
+function workoutReportOpen(kind,date){
+ if(!checkValidDate(date))return;
+ try{sessionStorage.setItem('fitnessWorkoutReportReturn',date)}catch{}
+ if(kind==='water')openWaterLog(date);
+ else if(kind==='recovery')openTracking('activity','sleep',date);
+ else if(kind==='goals')openGoalCheckin(date);
+ else if(kind==='nutrition')openCheckin(date,'nutrition');
+}
+function workoutReportResume(){
+ const d=workoutReportReturnDate();if(!d)return false;
+ workoutReportClearReturn();routineMode='workout';checkDate=d;page='CheckIn';
+ try{sessionStorage.setItem('fitnessCheckDate',d);sessionStorage.setItem('tanfitRoutineMode','workout')}catch{}
+ render();window.scrollTo(0,0);return true;
+}
+function workoutReportDone(date){
+ if(!checkValidDate(date))return;const row=db.daily[date]||(db.daily[date]={});row.checkinStatus='done';
+ if(!save())return;workoutReportClearReturn();fitnessBackStack.length=0;page='Workout';render();window.scrollTo(0,0);
+}
+function workoutReportLog(date){return db.logs.filter(l=>l?.date===date&&!l.previewOnly&&Array.isArray(l.sets)).at(-1)||null}
+function workoutReportStats(log){
+ const rows=Array.isArray(log?.sets)?log.sets.filter(Boolean):[],total=Array.isArray(log?.plan)&&log.plan.length?log.plan.reduce((n,x)=>n+wpSetCount(x),0):null,done=rows.filter(r=>!r.skipped).length,skipped=rows.filter(r=>r.skipped).length;
+ return {rows,total,done,skipped,completion:wpCompletionPercent(done,total)};
+}
+function workoutReportGroups(log){
+ const rows=workoutReportStats(log).rows,plan=Array.isArray(log?.plan)?log.plan:[],groups=plan.map((move,i)=>({move,rows:rows.filter(r=>r.exerciseIndex===i)}));
+ const extra=rows.filter(r=>!Number.isInteger(r.exerciseIndex)||!plan[r.exerciseIndex]);for(const r of extra){let g=groups.find(g=>g.move?.[0]===r.exercise);if(!g){g={move:[r.exercise||''],rows:[]};groups.push(g)}g.rows.push(r)}
+ return groups;
+}
+function workoutReportSetText(r,includeReasons=true){
+ const t=tr;
+ const weight=workoutWeightText(r.weight,r);
+ const reps=Number.isFinite(r.actualHoldSeconds)?trackFormat(r.actualHoldSeconds)+' '+t('sec','ثانیه'):Number.isFinite(r.reps)?trackFormat(r.reps)+' '+(r.repsSource==='prescribed'?t('planned reps','تکرار برنامه'):t('reps','تکرار')):'';
+ return t('Set','ست')+' '+(r.setNumber?trackFormat(r.setNumber):'—')+' · '+(r.skipped?t('Skipped','انصراف')+(includeReasons&&wpSkipReason(r.reasonCode)?' · '+wpSkipReason(r.reasonCode):''):[weight,reps].filter(Boolean).join(' · ')||t('Done','انجام شد'));
+}
+function workoutReportExercises(log){
+ return '<div class="workout-report-exercises">'+workoutReportGroups(log).map(g=>'<article class="workout-report-exercise"><div class="workout-report-thumbnail">'+workoutExerciseThumbnail(g.move)+'</div><div class="workout-report-movement"><b>'+esc(workoutExerciseName(g.move))+'</b><div class="workout-report-sets">'+(g.rows.length?g.rows.map(r=>'<span class="'+(r.skipped?'report-skipped':'report-done')+'">'+esc(workoutReportSetText(r))+'</span>').join(''):'<small>—</small>')+'</div></div></article>').join('')+'</div>';
+}
+function workoutReportText(date){
+ const log=workoutReportLog(date);if(!log)return '';const t=tr,st=workoutReportStats(log),row=db.daily[date]||{},lines=['Fitness · '+t('Workout report','گزارش تمرین')+' · '+trackDateLabel(date),t('Planned sets','کل ست‌ها')+': '+(st.total??'—')+' | '+t('Completed','انجام‌شده')+': '+st.done+' | '+t('Skipped','انصراف')+': '+st.skipped];
+ if(st.completion!==null)lines.push(t('Completion','درصد تکمیل')+': '+Math.round(st.completion)+'% · '+(st.completion/20).toFixed(1)+' / 5 ★');
+ if(Number.isFinite(log.energyEstimateKcal))lines.push(t('Calories burned','کالری مصرف‌شده')+': ≈ '+log.energyEstimateKcal+' kcal');
+ if(dashNum(row.water)!==null)lines.push(t('Daily water','آب روزانه')+': '+row.water+' '+t('glasses','لیوان'));
+ for(const g of workoutReportGroups(log))if(g.rows.length)lines.push(workoutExerciseName(g.move)+': '+g.rows.map(r=>workoutReportSetText(r,false)).join(' | '));
+ return lines.join('\n');
+}
+async function workoutReportShare(date){
+ const text=workoutReportText(date);if(!text)return;
+ if(typeof navigator.share==='function'){try{await navigator.share({title:tr('Fitness · workout report','فیتنس · گزارش تمرین'),text});return}catch(e){if(e?.name==='AbortError')return}}
+ if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(text);let out=document.getElementById('workout-share-status');if(out)out.textContent=tr('Report copied','گزارش کپی شد');return}catch{}}
+ const dialog=document.getElementById('workout-share-fallback');if(dialog){dialog.querySelector('textarea').value=text;dialog.showModal();dialog.querySelector('textarea').select()}
+}
+function workoutReportPage(date){
+ const t=tr,log=workoutReportLog(date),row=db.daily[date]||{};
+ if(!log){app.innerHTML='<section class="tracking"><h2>'+t('Workout report','گزارش تمرین')+'</h2><p>'+t('No workout has been recorded','تمرینی ثبت نشده')+'</p><button type="button" onclick="fitnessReturn(\'Workout\')">'+t('Back','بازگشت')+'</button></section>';return}
+ const st=workoutReportStats(log),fmt=v=>v===null||v===undefined?'—':trackFormat(v),water=(k,fa,en)=>'<span><small>'+t(en,fa)+'</small><b>'+fmt(dashNum(row[k]))+' '+t('glasses','لیوان')+'</b></span>',count=(label,v,color)=>'<span><small>'+label+'</small><b style="color:'+color+'">'+fmt(v)+'</b></span>';
+ const share='<button type="button" class="workout-report-share" onclick="workoutReportShare(checkDate)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 10H4v11h16V10h-3"/></svg>'+t('Share','اشتراک‌گذاری')+'</button>';
+ const buttons='<button type="button" onclick="workoutReportOpen(\'water\',checkDate)">'+t('Log water','ثبت آب')+'</button><button type="button" onclick="workoutReportOpen(\'recovery\',checkDate)">'+t('Sleep and rest','خواب و استراحت')+'</button>'+(nutritionAssigned(date)?'<button type="button" onclick="workoutReportOpen(\'nutrition\',checkDate)">'+t('Nutrition','تغذیه')+'</button>':'')+((goalMeasurementsNeeded(date)||goalValues().includes('Mobility')&&date>=mobilityDue(date)&&!mobilityDates(date).includes(date))?'<button type="button" onclick="workoutReportOpen(\'goals\',checkDate)">'+t('Scheduled goal records','ثبت اندازه‌ها و ارزیابی')+'</button>':'');
+ app.innerHTML='<section class="tracking workout-report" dir="'+t('ltr','rtl')+'"><div class="track-top"><div><small>'+trackDateLabel(date)+'</small><h2>'+t('Workout report','گزارش تمرین')+'</h2></div>'+share+'</div><small id="workout-share-status" role="status"></small><article class="track-card workout-report-score"><div style="text-align:center">'+wpCompletionStars(st.completion,'wp-report',32)+'<div><strong style="font-size:26px;color:#b6ef59">'+(st.completion===null?'—':fmt(Math.round(st.completion))+'%')+'</strong> '+t('completed','تکمیل تمرین')+'</div></div><div class="workout-report-counts">'+count(t('Planned','کل ست‌ها'),st.total,'#e0bd78')+count(t('Completed','انجام‌شده'),st.done,'#b6ef59')+count(t('Skipped','انصرافی'),st.skipped,'#ffad82')+'</div>'+(Number.isFinite(log.energyEstimateKcal)?'<p>≈ '+fmt(log.energyEstimateKcal)+' kcal · '+t('Calories burned','کالری مصرف‌شده')+'</p>':'')+'</article>'+workoutReportExercises(log)+'<article class="track-card"><h3>'+t('Daily water','مصرف آب روزانه')+'</h3><div class="workout-report-counts">'+water('waterBefore','قبل تمرین','Before')+water('waterDuring','حین تمرین','During')+water('water','مجموع روز','Full day')+'</div></article><div class="check-actions">'+buttons+'</div><div class="check-actions"><button type="button" class="primary" onclick="workoutReportDone(checkDate)">'+t('Done','تمام')+'</button></div><dialog id="workout-share-fallback"><h3>'+t('Share workout report','اشتراک‌گذاری گزارش تمرین')+'</h3><textarea rows="10" readonly style="width:100%;min-width:220px"></textarea><button type="button" onclick="this.closest(\'dialog\').close()">'+t('Close','بستن')+'</button></dialog></section>';
 }
 function checkReminder(){
  const pending=checkPending();if(!pending.length)return '';
@@ -157,7 +220,7 @@ function checkAdjust(el){
 function nutPendingPostWorkout(d){const t=tr,row=db.daily[d]||{},links=[];if(dashNum(row.water)===null)links.push([t('Daily water','آب روزانه'),"openWaterLog(checkDate)"]);if(nutritionAssigned(d)&&!row.nutritionLog)links.push([t('Daily nutrition','تغذیه روزانه'),"openCheckin(checkDate,'nutrition')"]);if(goalMeasurementsNeeded(d))links.push([t('Measurements & sizes','اندازه‌ها و سایزها'),"openGoalCheckin(checkDate)"]);if(goalValues().includes('Mobility')&&d>=mobilityDue(d)&&!mobilityDates(d).includes(d))links.push([t('Mobility review','ارزیابی انعطاف'),"openGoalCheckin(checkDate)"]);return links.length?'<article class="track-card"><h3>'+t('Pending entries','ثبت‌های باقی‌مانده')+'</h3><small>'+t('For better progress assessment, complete the required records at their scheduled times.','برای نتیجه‌گیری بهتر، ثبت این موارد در موعد مشخص الزامی است.')+'</small><div class="check-actions">'+links.map(([label,action])=>'<button type="button" onclick="'+action+'">'+label+'</button>').join('')+'</div></article>':'';}
 function checkinPage(){
  if(!checkValidDate(checkDate))checkDate=checkPending()[0]||todayISO();
- const mode=routineModes.includes(routineMode)?routineMode:'workout',d=checkDate,row=db.daily[d]||{},t=tr,meals=checkMeals(d);if(mode==='water'){openWaterLog(d);return}if(mode==='nutrition'){nutritionCheckinPage(d);return}
+ const mode=routineModes.includes(routineMode)?routineMode:'workout',d=checkDate,row=db.daily[d]||{},t=tr,meals=checkMeals(d);if(mode==='water'){openWaterLog(d);return}if(mode==='nutrition'){nutritionCheckinPage(d);return}if(mode==='workout'){workoutReportPage(d);return}
  const glasses=t('glasses','لیوان'),dir=t('ltr','rtl'),logged=db.logs.some(x=>x.date===d&&wpSessionPerformed(x));
  const workout=mode==='workout'||mode==='all',dailyWater=mode==='water'||mode==='all',nutrition=false,recovery=mode==='recovery'||mode==='all';
  const title={goals:t('Goals · daily record','هدف‌ها · ثبت روزانه'),workout:t('Post-workout check-in','ثبت بعد از تمرین'),water:t('Daily water','مصرف آب روزانه'),nutrition:t('Meal plan adherence','رعایت برنامهٔ غذایی'),recovery:t('Sleep and rest','خواب و استراحت'),all:t('Daily check-in','ثبت روزانه')}[mode];
