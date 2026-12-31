@@ -29,12 +29,8 @@ function routineReminders(){
  const pending=checkPending();
  if(pending.length)items.push([t('Post-workout notes','ثبت بعد از تمرین'),trackFormat(pending.length)+' '+t('days still open','روز هنوز بازه'),"openCheckin('"+pending[0]+"','workout')"]);
  if(db.testMembership||journeyDate(db.trainingStart)){
-  const {due,missing}=routineMeasureReminder();
-  if(missing.length){
-   const names=trackGroups.body.filter(([k])=>missing.includes(k)).map(([,en,fa])=>t(en,fa)).join(t(', ','، '));
-   items.push([t('Starting measurements','اندازه‌های اولیه'),names+' · '+t('Optional, but useful for a more accurate comparison.','اختیاری، ولی برای مقایسهٔ دقیق‌تر مفیدن.'),"openTracking('body','"+missing[0]+"')"]);
-  }
-  if(due.length)items.push([t('Time to measure again','موعد اندازه‌گیری بدن'),due.map(([,en,fa])=>t(en,fa)).join(t(', ','، ')),"openTracking('body','"+due[0][0]+"')"]);
+  if(goalMeasurementsNeeded(now))items.push([t('Measurements & sizes','اندازه‌ها و سایزها'),trackDateLabel(goalMeasurementDue(now)),"openGoalCheckin(todayISO())"]);
+  if(goalValues().includes('Mobility')&&now>=mobilityDue(now)&&!mobilityDates(now).includes(now))items.push([t('Weekly mobility review','ارزیابی هفتگی انعطاف'),trackDateLabel(mobilityDue(now)),"openGoalCheckin(todayISO())"]);
   if(new Date().getHours()>=18){
    if(dashNum(day.water)===null)items.push([t('Daily water','مصرف آب روزانه'),t('Full-day number in glasses.','مجموع آب امروز به لیوان.'),"openWaterLog(todayISO())"]);
    if(checkMealPlan().length&&!Array.isArray(day.mealCheck))items.push([t('Meal plan adherence','رعایت برنامهٔ غذایی'),t('Log the meals you can report.','فقط وعده‌هایی رو که یادت هست ثبت کن.'),"openCheckin(todayISO(),'nutrition')"]);

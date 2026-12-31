@@ -1,6 +1,6 @@
 /* Report measured change, self-assessment, and practice as different things. */
 const goalMobilityLevels=[[1,'Very hard','خیلی سخت'],[2,'Hard','سخت'],[3,'Moderate','متوسط'],[4,'Easy','آسان']];
-const goalVisibleOrder=['General fitness','Muscle gain','Fat loss','Event','Mobility',modellingGoal];
+const goalVisibleOrder=['General fitness','Mobility','Fat loss','Muscle gain'];
 function goalPercent(n){return n===null?'—':trackFormat(n)+(db.language==='fa'?'٪':'%')}
 function goalScoreColour(n){return n===null?'#9ab8b0':n<30?'#ff797b':n<50?'#d6a9ff':n<70?'#72d2ff':'#b6ef59'}
 function goalRing(n,label){
@@ -100,7 +100,7 @@ function goalEventText(){
  return trackDateLabel(p.event)+' · '+trackFormat(days)+' '+t('days left','روز مانده')+(months?'<small>'+parts.join(' · ')+'</small>':'');
 }
 
-const goalColors=['#b6ef59','#d4b0ff','#ff9d79','#ffd478','#8cdbff','#f2add4'];
+const goalColors=['#b6ef59','#8cdbff','#ff9d79','#d4b0ff'];
 function goalValid(n){return Number.isFinite(n)?Math.round(Math.max(0,Math.min(100,n))):null}
 function goalWeek(d){const x=journeyDate(d);return roadmapISO(journeyAdd(x,-((x.getUTCDay()+6)%7)))}
 function goalDone(first,last){return new Set(db.logs.filter(x=>wpSessionPerformed(x)&&x.date>=first&&x.date<=last).map(x=>x.date)).size}
@@ -108,14 +108,18 @@ function goalMeasured(k,target,d){
  const points=trackEntries(k).filter(([date])=>date<=d).slice().reverse(),a=points[0]?.[1],b=points.at(-1)?.[1];
  return Number.isFinite(a)&&Number.isFinite(b)&&Number.isFinite(target)&&target!==a?goalValid(100*(b-a)/(target-a)):null;
 }
+
+function goalBodyChange(k,d,direction){
+ const rows=trackEntries(k).filter(([date])=>date<=d).slice().reverse(),base=rows[0]?.[1],last=rows.at(-1)?.[1];
+ return rows.length>1&&base>0&&Number.isFinite(last)?Math.round(direction*(last-base)/base*1000)/10:null;
+}
 function goalReportValue(g,d=todayISO()){
  const p=db.profile,t=tr,first=goalWeek(d),per=dashNum(p.daysPerWeek)||selectedDays().length;
  if(g==='General fitness')return [per>0?goalValid(goalDone(first,d)/per*100):null,t('Weekly training schedule','اجرای برنامهٔ هفتگی')];
- if(g==='Muscle gain')return [goalMeasured('arm',dashNum(p.goalArmTarget),d),t('Arm size target, not muscle mass','هدف دور بازو، نه حجم عضله')];
- if(g==='Fat loss')return [goalMeasured('waist',dashNum(p.goalWaistTarget),d),t('Waist size target, not body fat','هدف دور کمر، نه درصد چربی بدن')];
- if(g==='Event'){const target=dashNum(p.goalEventSessions),start=goalStartDate();return [target>0&&start&&journeyDate(p.event)?goalValid(goalDone(start,p.event<d?p.event:d)/target*100):null,t('Planned sessions for event','جلسات برنامه‌ریزی‌شده تا رویداد')]}
- if(g==='Mobility'){const target=dashNum(p.goalMobilityDays),n=Object.keys(db.daily).filter(x=>x>=first&&x<=d&&db.daily[x]?.goalCheck?.mobilityPractice==='done').length;return [target>0?goalValid(n/target*100):null,t('Weekly mobility practice','تمرین هفتگی انعطاف و تحرک')];}
- const row=db.daily[d]?.goalCheck,done=Array.isArray(row?.modelling)?row.modelling.length:0;return [row?.modelRecorded||done?goalValid(done/modellingTasks.length*100):null,t('Recorded modelling practice','تمرین ثبت‌شدهٔ مدلینگ')];
+ if(g==='Muscle gain'){const target=dashNum(p.goalArmTarget);return target>0?[goalMeasured('arm',target,d),t('Arm measurement toward target','دور بازو نسبت به هدف')]:[goalBodyChange('arm',d,1),t('Arm measurement change from baseline','تغییر دور بازو نسبت به شروع')];}
+ if(g==='Fat loss'){const target=dashNum(p.goalWaistTarget);return target>0?[goalMeasured('waist',target,d),t('Waist measurement toward target','دور کمر نسبت به هدف')]:[goalBodyChange('waist',d,-1),t('Waist reduction from baseline','کاهش دور کمر نسبت به شروع')];}
+ if(g==='Mobility'){const v=mobilityProgress(d);return [v.score,t('Estimated recorded movement range','دامنهٔ حرکتی ثبت‌شدهٔ تقریبی')+(v.change===null?'': ' · '+(v.change>=0?'+':'')+trackFormat(v.change)+' '+t('points from first test','واحد درصد از آزمون اول'))];}
+ return [null,''];
 }
 function goalMiniReport(){
  const t=tr,goals=goalVisibleOrder.filter(g=>goalValues().includes(g));
@@ -135,35 +139,88 @@ function goalCommonInput([k,en,fa,u,min,max],row,isBody=false,prefix='common_'){
  const v=isBody?trackValue(k,row):row[k],label=tr(en,fa),unit=u==='serves'?tr('portions','وعده'):trackVisibleUnit(u);
  return '<label><span>'+label+'</span><span class="track-input"><input type="number" inputmode="decimal" name="'+prefix+k+'" min="'+min+'" max="'+max+'" step="'+(['goalEventSessions','goalMobilityDays'].includes(k)?'1':'any')+'" value="'+esc(v??'')+'" placeholder="—"><small>'+unit+'</small></span></label>';
 }
+
+const goalSizeKeys=['weight','waist','hip','chest','arm','thigh'];
+function goalSizeComplete(row){return !!row&&goalSizeKeys.every(k=>dashNum(trackValue(k,row))>0)}
+function goalSizeDates(before=todayISO()){
+ const dates=Object.keys(db.daily).filter(d=>d<=before&&journeyDate(d)&&goalSizeComplete(db.daily[d]));
+ const base=typeof legacyBodyBaseline==='function'?legacyBodyBaseline():null;
+ if(base?.date<=before&&goalSizeComplete(base.values||base))dates.push(base.date);
+ return [...new Set(dates)].sort();
+}
+function goalMeasurementDue(date=todayISO()){
+ const latest=goalSizeDates(roadmapISO(journeyAdd(journeyDate(date),-1))).at(-1);
+ return latest?roadmapISO(journeyAdd(journeyDate(latest),7)):(goalStartDate()||date);
+}
+function goalMeasurementsNeeded(date=todayISO()){return !goalSizeDates(date).includes(date)&&date>=goalMeasurementDue(date)}
 function goalBodyMeasurementFields(row,date){
- const t=tr,fields=goalCommonFieldsSpec.slice(6),due=fields.map(([k])=>[k,routineDue(k)]).filter(([,d])=>d).sort((a,b)=>a[1].localeCompare(b[1])),first=due[0]?.[1],recorded=fields.some(([k])=>trackValue(k,row)!==null),show=recorded||!first||first<=date;
- return '<details class="track-card goal-measurement-date" '+(show?'open':'')+'><summary>'+t('Body measurements','اندازه‌های بدن')+'</summary><div class="goal-measurement-meta"><div><small>'+t('Entry date','تاریخ ثبت')+'</small><b>'+trackDateLabel(date)+'</b></div><div><small>'+t('Next measurement due','موعد اندازه‌گیری بعدی')+'</small><b>'+(first?trackDateLabel(first):t('First measurement not recorded','اندازه‌گیری اول ثبت نشده'))+'</b></div></div><small>'+t('Measure on the due date, or log a measurement you actually took on this selected date.','اندازه‌ها را در موعد ثبت کن، یا اگر در تاریخ انتخابی واقعاً اندازه گرفته‌ای، وارد کن.')+'</small><div class="track-fields">'+fields.map(x=>goalCommonInput(x,row,true)).join('')+'</div></details>';
+ const t=tr,fields=goalSizeKeys.map(k=>goalCommonFieldsSpec.find(x=>x[0]===k)),due=goalMeasurementDue(date),complete=goalSizeComplete(row),baselineAlready=!complete&&goalSizeDates(date).includes(date),enabled=complete||!baselineAlready&&date>=due,shownDue=complete||baselineAlready?roadmapISO(journeyAdd(journeyDate(date),7)):due,label=t('Measurements & sizes','اندازه‌ها و سایزها');
+ return '<article class="track-card goal-measurement-date"><h3>'+label+'</h3><div class="goal-measurement-meta"><div><small>'+t('Entry date','تاریخ ثبت')+'</small><b>'+trackDateLabel(date)+'</b></div><div><small>'+t(complete||baselineAlready?'Next measurement':'Measurement due',complete||baselineAlready?'موعد بعدی':'تاریخ مشخص اندازه‌ها')+'</small><b>'+trackDateLabel(shownDue)+'</b></div></div>'+(enabled?'':'<small class="goal-lock-label">'+(baselineAlready?t('Starting measurements are already recorded.','اندازه‌های اولیه از پروفایل ثبت شده‌اند.'):t('Available on the measurement date.','در تاریخ مشخص فعال می‌شود.'))+'</small>')+'<fieldset class="track-fields goal-size-fields" '+(enabled?'':'disabled')+'>'+fields.map(x=>goalCommonInput(x,row,true).replace('type="number"','type="number" required')).join('')+'</fieldset></article>';
+}
+// Original schematic figures: reference positions illustrate the scale; they are not clinical norms.
+const mobilityTests=[
+ {id:'shoulder',en:'Arm raise forward',fa:'بالا آوردن دست از جلو',max:180,parts:['Neck','Shoulders','Chest','Upper arms','Elbows','Upper back','Mid back'],instruction:['Standing or seated, raise the relaxed arm forward only within a comfortable range.','نشسته یا ایستاده، دست را از جلو فقط تا دامنهٔ راحت بالا بیاور.'],art:'shoulder'},
+ {id:'leg',en:'Seated knee extension',fa:'بالا آوردن پا در حالت نشسته',max:90,parts:['Hips / pelvis','Thighs','Knees','Ankles','Feet','Lower back'],instruction:['Sit securely, gently straighten one knee as far as comfortable, then lower it.','روی صندلی ثابت بنشین؛ یک زانو را فقط تا دامنهٔ راحت صاف کن و آرام پایین بیاور.'],art:'leg'},
+ {id:'side',en:'Side bend',fa:'خم شدن آرام به پهلو',max:30,parts:['Neck','Upper back','Mid back','Lower back','Hips / pelvis','Abdomen'],instruction:['Stand steadily near support; gently bend to each side without twisting.','کنار تکیه‌گاه بایست؛ بدون پیچاندن تنه، آرام به هر سمت و فقط تا دامنهٔ راحت خم شو.'],art:'side'}
+];
+function mobilityArt(test){
+ const common='<rect x="1" y="1" width="252" height="137" rx="12" fill="#102d2c" stroke="#345c51"/>';
+ const head=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="9" fill="#b2d3c9"/>';
+ const body=(p,opacity=1,color='#b2d3c9',width=8)=>'<path d="'+p+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="'+opacity+'"/>';
+ const arc=(p)=>'<path d="'+p+'" fill="none" stroke="#b6ef59" stroke-dasharray="3 4" stroke-width="1.8"/>';
+ let art='',labels='';
+ if(test.art==='shoulder'){
+  art=head(108,23)+body('M108 36L108 82M108 82L90 118M108 82L125 118M108 39L86 72')+body('M108 42L132 83',.30,'#b6ef59',7)+body('M108 42L172 42',.60,'#b6ef59',7)+body('M108 42L108 6',1,'#b6ef59',7)+arc('M135 82Q189 45 124 8');
+  labels='<text x="140" y="100">0°</text><text x="178" y="39">90°</text><text x="120" y="12">180°</text>';
+ }else if(test.art==='leg'){
+  art='<path d="M70 52V89H130M82 89V124M119 89V124" stroke="#668b82" stroke-width="5" fill="none"/>'+head(100,26)+body('M100 38L100 77L150 78M100 46L124 72')+body('M150 78L150 118',.4,'#b6ef59',7)+body('M150 78L179 103',.65,'#b6ef59',7)+body('M150 78L210 78',1,'#b6ef59',7)+arc('M150 112Q192 110 195 78');
+  labels='<text x="158" y="127">0°</text><text x="198" y="69">90°</text>';
+ }else{
+  art=head(105,22)+body('M105 35L105 76M105 76L88 119M105 76L122 119M105 40L81 76M105 40L129 76')+body('M105 76Q134 53 142 37M142 37L158 73',.95,'#b6ef59',7)+head(145,24)+arc('M105 23Q127 9 145 21');
+  labels='<text x="87" y="14">0°</text><text x="162" y="25">30°</text>';
+ }
+ return '<svg class="mobility-art" viewBox="0 0 254 139" role="img" aria-label="'+esc(tr(test.en,test.fa))+'"><g>'+common+art+'</g><g font-size="10" fill="#e4f8dd" font-family="sans-serif">'+labels+'</g></svg>';
+}
+function mobilityBlocked(test){
+ const limits=[...areaValues('limitations'),...areaValues('dailyPain')];return limits.includes('Full body')||test.parts.some(p=>limits.includes(p));
+}
+function mobilityDates(before=todayISO()){return Object.keys(db.daily).filter(d=>d<=before&&journeyDate(d)&&db.daily[d]?.goalCheck?.mobilityAssessment&&Object.values(db.daily[d].goalCheck.mobilityAssessment).some(v=>Number.isFinite(v))).sort()}
+function mobilityDue(date=todayISO()){
+ const prev=mobilityDates(roadmapISO(journeyAdd(journeyDate(date),-1))).at(-1);
+ return prev?roadmapISO(journeyAdd(journeyDate(prev),7)):(goalStartDate()||date);
+}
+function mobilityProgress(date=todayISO()){
+ const dates=mobilityDates(date),latestDate=dates.at(-1);if(!latestDate)return {score:null,change:null};
+ const latest=db.daily[latestDate].goalCheck.mobilityAssessment,validKeys=mobilityTests.filter(t=>!mobilityBlocked(t)).flatMap(t=>['L','R'].map(side=>t.id+'_'+side));
+ const nums=validKeys.filter(k=>Number.isFinite(latest[k])).map(k=>latest[k]),compare=validKeys.flatMap(k=>{const first=dates.find(d=>Number.isFinite(db.daily[d].goalCheck.mobilityAssessment[k]));return first&&first<latestDate&&Number.isFinite(latest[k])?[latest[k]-db.daily[first].goalCheck.mobilityAssessment[k]]:[]});
+ return {score:nums.length?Math.round(nums.reduce((a,b)=>a+b,0)/nums.length):null,change:compare.length?Math.round(compare.reduce((a,b)=>a+b,0)/compare.length):null,date:latestDate};
+}
+function mobilitySection(row,date){
+ if(!goalValues().includes('Mobility'))return '';
+ const t=tr,due=mobilityDue(date),saved=row.goalCheck?.mobilityAssessment||{},already=Object.values(saved).some(v=>Number.isFinite(v)),enabled=date>=due||already,progress=mobilityProgress(date);
+ const cards=mobilityTests.map(test=>{
+  const blocked=mobilityBlocked(test);
+  const field=side=>'<label>'+t(side==='L'?'Left':'Right',side==='L'?'چپ':'راست')+'<select name="mobility_'+test.id+'_'+side+'" '+(!enabled||blocked?'disabled':'')+'><option value="">'+t('Not assessed','ارزیابی نشده')+'</option>'+[0,10,20,30,40,50,60,70,80,90,100].map(n=>'<option value="'+n+'" '+(saved[test.id+'_'+side]===n?'selected':'')+'>'+trackFormat(Math.round(test.max*n/100))+'° · '+trackFormat(n)+'%</option>').join('')+'</select></label>';
+  return '<article class="mobility-test"><div><h4>'+t(test.en,test.fa)+'</h4>'+mobilityArt(test)+'</div><div><small>'+t(...test.instruction)+'</small>'+(blocked?'<small class="goal-lock-label">'+t('Skip this assessment because a related limitation was recorded.','به دلیل محدودیت ثبت‌شده، این ارزیابی انجام نشود.')+'</small>':'<div class="mobility-side-fields">'+field('L')+field('R')+'</div>')+'</div></article>';
+ }).join('');
+ return '<article class="track-card mobility-review"><h3>'+t('Weekly mobility review','ارزیابی هفتگی انعطاف و تحرک')+'</h3><div class="goal-measurement-meta"><div><small>'+t(already?'Next review':'Review date',already?'ارزیابی بعدی':'تاریخ ارزیابی')+'</small><b>'+trackDateLabel(already?roadmapISO(journeyAdd(journeyDate(date),7)):due)+'</b></div><div><small>'+t('Recorded range','دامنهٔ ثبت‌شده')+'</small><b>'+goalPercent(progress.score)+(progress.change===null?'':' · '+(progress.change>=0?'+':'')+trackFormat(progress.change))+'</b></div></div><small>'+t('Choose the closest approximate comfortable position. Do not force a position; skip any painful movement. The illustrated range is a reference, not a required target.','نزدیک‌ترین دامنهٔ راحت را انتخاب کن. به هیچ حرکتی فشار نیاور؛ اگر درد داری ردش کن. تصویر فقط مقیاس تقریبی است، نه هدف اجباری.')+'</small>'+(!enabled?'<small class="goal-lock-label">'+t('Available on the weekly review date.','در موعد هفتگی فعال می‌شود.')+'</small>':'')+cards+'</article>';
+}
+function mobilitySubmit(form,row,date){
+ if(!goalValues().includes('Mobility')||date<mobilityDue(date)&&!row.goalCheck?.mobilityAssessment)return;
+ const gc={...(row.goalCheck||{})},assessment={...(gc.mobilityAssessment||{})};
+ for(const test of mobilityTests)for(const side of ['L','R']){const k=test.id+'_'+side,el=form.elements['mobility_'+k];if(!el||el.disabled||mobilityBlocked(test))continue;const v=dashNum(el.value);if(v!==null&&v>=0&&v<=100)assessment[k]=v;else delete assessment[k];}
+ if(Object.keys(assessment).length)gc.mobilityAssessment=assessment;else delete gc.mobilityAssessment;
+ if(Object.keys(gc).length)row.goalCheck=gc;
 }
 function goalTargetSettings(){
  const t=tr,g=goalValues();
- return '<details class="track-card"><summary>'+t('Goal and nutrition targets','هدف‌های عددی و تغذیه')+'</summary><form onsubmit="event.preventDefault();goalSaveTargets(this)"><div class="track-fields">'+goalCommonTargetSpec.filter(([k])=>!k.startsWith('goal')||k==='goalArmTarget'&&g.includes('Muscle gain')||k==='goalWaistTarget'&&g.includes('Fat loss')||k==='goalEventSessions'&&g.includes('Event')||k==='goalMobilityDays'&&g.includes('Mobility')).map(x=>goalCommonInput(x,db.profile,false,'target_')).join('')+'</div><button type="submit" class="primary">'+t('Save targets','ذخیرهٔ هدف‌ها')+'</button></form></details>';
+ return '<details class="track-card"><summary>'+t('Goal and nutrition targets','هدف‌های عددی و تغذیه')+'</summary><form onsubmit="event.preventDefault();goalSaveTargets(this)"><div class="track-fields">'+goalCommonTargetSpec.filter(([k])=>!k.startsWith('goal')||k==='goalArmTarget'&&g.includes('Muscle gain')||k==='goalWaistTarget'&&g.includes('Fat loss')).map(x=>goalCommonInput(x,db.profile,false,'target_')).join('')+'</div><button type="submit" class="primary">'+t('Save targets','ذخیرهٔ هدف‌ها')+'</button></form></details>';
 }
 function goalSaveTargets(form){if(!form.reportValidity())return;const y=window.scrollY;for(const [k] of goalCommonTargetSpec){const el=form.elements['target_'+k];if(el)db.profile[k]=dashNum(el.value)??'';}if(save()){roadmapProfileEdited();wizard();requestAnimationFrame(()=>window.scrollTo(0,y));}}
-function goalCommonFields(row,date){
- const t=tr,g=goalValues(),gc=row.goalCheck||{},water=trackValue('water',row);
- const card=(h,inner)=>'<article class="track-card"><h3>'+h+'</h3>'+inner+'</article>';
- return card(t('Today’s nutrition · estimates are optional','تغذیهٔ روزانه · تخمین اختیاری است'),'<small>'+t('Enter amounts only if you know or estimate them. Empty is unrecorded, not zero.','فقط مقداری که می‌دانی یا تخمین زده‌ای ثبت کن؛ خالی یعنی ثبت نشده، نه صفر.')+'</small><div class="track-fields">'+goalCommonFieldsSpec.slice(0,6).map(x=>goalCommonInput(x,row)).join('')+'<label>'+t('Vitamins / supplements taken (optional)','ویتامین‌ها یا مکمل مصرف‌شده (اختیاری)')+'<textarea maxlength="200" name="common_vitamins" rows="2">'+esc(row.vitamins||'')+'</textarea></label></div><small>'+t('Water is recorded once in Daily Water.','آب تنها در بخش مصرف آب روزانه ثبت می‌شود.')+' '+(water===null?'—':trackFormat(water)+' '+t('glasses','لیوان'))+'</small>')+
- goalBodyMeasurementFields(row,date)+
- (g.includes('Mobility')?card(t('Mobility practice','تمرین انعطاف و تحرک'),'<label><select name="common_mobility"><option value="">'+t('Not recorded','ثبت نشده')+'</option><option value="done" '+(gc.mobilityPractice==='done'?'selected':'')+'>'+t('Practised','انجام شد')+'</option><option value="skipped" '+(gc.mobilityPractice==='skipped'?'selected':'')+'>'+t('Not practised','انجام نشد')+'</option></select></label>'):'')+
- (g.includes(modellingGoal)?card(goalLabel(modellingGoal),'<label class="check-toggle"><input type="checkbox" name="common_modelRecorded" '+(gc.modelRecorded||gc.modelling?.length?'checked':'')+'>'+t('Record today’s practice','ثبت تمرین امروز')+'</label>'+modellingTasks.map(([k,en,fa])=>'<label class="check-toggle"><input type="checkbox" name="common_model_'+k+'" '+(gc.modelling?.includes(k)?'checked':'')+'>'+t(en,fa)+'</label>').join('')):'')+
- '';
-}
-function goalCommonSubmit(form,row){
- for(const [i,spec] of goalCommonFieldsSpec.entries()){
-  const el=form.elements['common_'+spec[0]];if(!el||el.value===el.defaultValue)continue;const n=dashNum(el.value);
-  if(i>=6)trackStore(row,spec[0],n);else row[spec[0]]=n??'';
- }
- if(form.elements.common_vitamins&&form.elements.common_vitamins.value!==form.elements.common_vitamins.defaultValue)row.vitamins=form.elements.common_vitamins.value.trim();
- for(const [k] of goalCommonTargetSpec){const el=form.elements['target_'+k];if(el&&el.value!==el.defaultValue)db.profile[k]=dashNum(el.value)??'';}
- const gc={...(row.goalCheck||{})};
- if(form.elements.common_mobility){const v=form.elements.common_mobility.value;if(v)gc.mobilityPractice=v;else delete gc.mobilityPractice;}
- if(form.elements.common_modelRecorded){const done=modellingTasks.map(([k])=>k).filter(k=>form.elements['common_model_'+k]?.checked);if(form.elements.common_modelRecorded.checked||done.length){gc.modelRecorded=true;gc.modelling=done;}else{delete gc.modelRecorded;delete gc.modelling;}}
- if(Object.keys(gc).length)row.goalCheck=gc;
+function goalCommonFields(row,date){return goalBodyMeasurementFields(row,date)+mobilitySection(row,date);}
+function goalCommonSubmit(form,row,date=todayISO()){
+ if(goalSizeComplete(row)||!goalSizeDates(date).includes(date)&&date>=goalMeasurementDue(date))for(const k of goalSizeKeys){const el=form.elements['common_'+k];if(!el||el.disabled)continue;const n=dashNum(el.value);if(n!==null&&n>0)trackStore(row,k,n);}
+ mobilitySubmit(form,row,date);
 }
 function goalCommonTrends(date){
  const t=tr,goals=goalVisibleOrder.filter(g=>goalValues().includes(g)),first=goalWeek(date),start=goalStartDate()||first,per=dashNum(db.profile.daysPerWeek)||selectedDays().length;
