@@ -1,0 +1,32 @@
+/* Wide layout only: keep the tested phone-portrait layout unchanged. */
+@media (min-width:700px) and (orientation:landscape), (min-width:1024px){
+ main{width:100%;max-width:none;margin-inline:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
+ header,#nav.member-nav,#app{width:100%;max-width:none;box-sizing:border-box}
+ #nav.member-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+ #app .tracking,#app>.wizard,#app .workout-player{box-sizing:border-box;width:100%;max-width:none;margin-inline:0}
+ #app .dash,#app .workout-calendar,#app .member-home{width:100%;min-width:0;box-sizing:border-box}
+ #nut-week-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+ #nut-week-content>.nut-period,#nut-week-content>.nut-period-select,#nut-week-content>.nut-week-tabs,#nut-week-content>.nut-day-heading,#nut-week-content>.track-card{grid-column:1/-1}
+ #nut-week-content>.nut-meal-card{margin:0;min-width:0}
+ #nutrition-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+ #nutrition-form>.check-actions{grid-column:1/-1}
+ #nutrition-form>.nut-log-meal{margin:0;min-width:0}
+ .nutrition-macro-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .nut-slot,.nut-option{min-width:0}
+ .nut-option img,.nut-no-photo{width:52px;height:62px;flex-basis:52px}
+ .nut-info b{font-size:12px}
+ .nut-option,.nut-option:has(input){padding:7px}
+ .nut-option:has(input){padding-top:24px}
+ .nut-week-tabs button{font-size:14px}
+}
+@media (min-width:1200px){
+ main{padding-left:28px;padding-right:28px}
+ #nut-week-content,#nutrition-form{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+ .nut-option img,.nut-no-photo{width:65px;height:72px;flex-basis:65px}
+ .nut-info b{font-size:14px}
+}
+@media (min-width:1600px){
+ .nut-option img,.nut-no-photo{width:86px;height:80px;flex-basis:86px}
+ .nut-option,.nut-option:has(input){padding:12px}
+ .nut-option:has(input){padding-top:24px}
+}
