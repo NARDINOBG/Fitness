@@ -41,7 +41,7 @@ function workoutReportResume(){
 }
 function workoutReportDone(date){
  if(!checkValidDate(date))return;const row=db.daily[date]||(db.daily[date]={});row.checkinStatus='done';
- if(!save())return;workoutReportClearReturn();fitnessBackStack.length=0;page='Workout';render();window.scrollTo(0,0);
+ if(!save())return;workoutReportClearReturn();if(typeof workoutCarouselAfterReport==='function')workoutCarouselAfterReport(date);fitnessBackStack.length=0;page='Workout';render();window.scrollTo(0,0);
 }
 function workoutReportLog(date){return db.logs.filter(l=>l?.date===date&&!l.previewOnly&&Array.isArray(l.sets)).at(-1)||null}
 function workoutReportStats(log){
