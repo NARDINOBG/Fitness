@@ -133,7 +133,8 @@ function goalReportValue(g,d=todayISO()){
  return [null,''];
 }
 function goalCardIcon(g){
- const paths={'General fitness':'<path d="M2 12h5l3-7 4 14 3-7h5"/>','Mobility':'<circle cx="12" cy="4" r="2"/><path d="m4 9 8 3 8-3M12 7v6l-6 8m6-8 6 8"/>','Fat loss':'<path d="M8 3c1 3 0 5-2 8s0 8 2 10m8-18c-1 3 0 5 2 8s0 8-2 10M4 12h16m-4-3 4 3-4 3M8 9l-4 3 4 3"/>','Weight loss':'<rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 8a4 4 0 0 1 8 0m-4 0v4m-3 3 3 3 3-3"/>','Weight gain':'<rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 8a4 4 0 0 1 8 0m-4 0v4m-3 4 3-3 3 3"/>','Muscle gain':'<path d="M3 17c1-4 4-4 7-3l2-7 4-2 2 2-3 3-1 4c6-4 8 1 6 5-3 4-10 2-15 1z"/>','Strength':'<path d="M7 12h10M3 7v10m3-13v16m12-16v16m3-13v10"/>'};
+ const scale='<rect x="2" y="2" width="20" height="20" rx="4"/><path d="M6 10a6 6 0 0 1 12 0H6Zm6-1 3-3M7 7l1 1m9-1-1 1"/><text x="9.5" y="15" stroke="none" fill="currentColor" font-size="5.8" font-weight="700">kg</text>';
+ const paths={'General fitness':'<path d="M2 12h5l3-7 4 14 3-7h5"/>','Mobility':'<circle cx="12" cy="4" r="2"/><path d="m4 9 8 3 8-3M12 7v6l-6 8m6-8 6 8"/>','Fat loss':'<path d="M12 2c2 6 7 8 7 13a7 7 0 0 1-14 0c0-3 2-6 4-8 0 4 3 5 3-5Z"/>','Weight loss':scale+'<path d="M12 16v4m-2-2 2 2 2-2"/>','Weight gain':scale+'<path d="M12 20v-4m-2 2 2-2 2 2"/>','Muscle gain':'<path d="M3 19Q2 16 5 12L8 7 7 4Q8 2 11 3L13 5 11 8 10 12Q14 9 17 11Q22 12 21 17Q20 21 14 21H7Q4 21 3 19Z M10 12Q9 15 12 16 M8 5l3 1"/>','Strength':'<path d="M7 12h10M3 7v10m3-13v16m12-16v16m3-13v10"/>'};
  return '<svg class="goal-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[g]||'')+'</svg>';
 }
 function goalMiniReport(){
