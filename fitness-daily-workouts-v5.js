@@ -61,11 +61,9 @@ function workoutStart(date=today()){
  workout();
 }
 function workoutTodayPerformance(){
- const logs=db.logs.filter(l=>l?.date===today()&&!l.previewOnly&&wpSessionPerformed(l));
- const rows=logs.flatMap(l=>Array.isArray(l.sets)?l.sets.filter(Boolean):[]);
- const done=rows.filter(r=>!r.skipped).length,skipped=rows.filter(r=>r.skipped).length;
- const t=tr;
- return '<aside class="workout-today-performance" dir="'+t('ltr','rtl')+'" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;padding:9px 12px;border:1px solid #42685a;border-radius:12px;background:#153932"><b style="font-size:12px;color:#e0bd78">'+t('Today’s training','عملکرد تمرین امروز')+'</b><span style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;font-size:11px"><span><b style="color:#b6ef59">'+done+'</b> '+t('sets completed','ست انجام‌شده')+'</span>'+(skipped?'<span><b style="color:#ffad82">'+skipped+'</b> '+t('skipped sets','ست ردشده')+'</span>':'')+'</span></aside>';
+ const logs=db.logs.filter(l=>l?.date===today()&&!l.previewOnly&&wpSessionPerformed(l)),rows=logs.flatMap(l=>Array.isArray(l.sets)?l.sets.filter(Boolean):[]);
+ const done=rows.filter(r=>!r.skipped).length,skipped=rows.filter(r=>r.skipped).length,total=logs.length&&logs.every(l=>Array.isArray(l.plan)&&l.plan.length)?logs.reduce((n,l)=>n+l.plan.reduce((sum,x)=>sum+wpSetCount(x),0),0):null,completion=wpCompletionPercent(done,total),t=tr;
+ return '<aside class="workout-today-performance" dir="'+t('ltr','rtl')+'" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0;padding:9px 12px;border:1px solid #42685a;border-radius:12px;background:#153932"><b style="font-size:12px;color:#e0bd78">'+t('Today’s training','عملکرد تمرینی امروز')+'</b><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;font-size:11px"><span><b style="color:#b6ef59">'+done+'</b> '+t('sets completed','ست انجام‌شده')+'</span>'+(skipped?'<span><b style="color:#ffad82">'+skipped+'</b> '+t('skipped sets','ست انصرافی')+'</span>':'')+'<b style="color:#b6ef59;white-space:nowrap">'+(completion===null?'—':Math.round(completion)+'%')+'</b>'+wpCompletionStars(completion,'wp-daily',18)+'</span></aside>';
 }
 function workoutWeeklyRecords(){
  const t=tr,now=today(),start=roadmapISO(journeyAdd(journeyDate(now),-6)),actual=db.logs.filter(l=>l&&journeyDate(l.date)&&l.date<=now&&!l.previewOnly&&wpSessionPerformed(l)),week=actual.filter(l=>l.date>=start),sets=week.flatMap(l=>Array.isArray(l.sets)?l.sets:[]).filter(x=>x&&!x.skipped),best=new Map();
