@@ -39,6 +39,7 @@ function routineReminders(){
  }
  return items;
 }
+function routineDashboardNotice(){const n=routineReminders().length;if(!n)return '';return '<aside class="track-entry check-reminder" dir="'+tr('ltr','rtl')+'"><div><b>'+tr('Pending records','ثبت‌های باقی‌مانده')+' · '+trackFormat(n)+'</b><small>'+tr('Complete required records at their scheduled times.','برای نتیجه‌گیری بهتر، ثبت این موارد در موعد مشخص الزامی است.')+'</small></div><button type="button" onclick="go(\'Notifications\')">'+tr('View','مشاهده')+'</button></aside>';}
 function routineRefreshBell(){
  const b=document.getElementById('routine-bell');if(!b)return;
  b.hidden=!['Home','Dashboard','Workout','Nutrition','Tracking','CheckIn','Notifications'].includes(page);
