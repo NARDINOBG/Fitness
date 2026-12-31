@@ -19,3 +19,5 @@
 
 .goal-card-icon{width:22px;height:22px;flex-basis:22px}.goal-card-icon text{font-family:system-ui,sans-serif;direction:ltr}
 @media(min-width:650px){.goal-card-icon{width:26px;height:26px;flex-basis:26px}}
+
+.nut-log-meal{margin-bottom:8px}.nut-log-meal summary{cursor:pointer;list-style:none;min-height:48px;padding:9px 12px}.nut-log-meal summary::-webkit-details-marker{display:none}.nut-log-meal summary b{flex:1}.nut-meal-count{font-size:12px;color:var(--nut-lime);direction:ltr;white-space:nowrap}.nut-chevron{font-size:20px;line-height:1;color:#a5bdaf;transition:transform .15s}.nut-log-meal[open] .nut-chevron{transform:rotate(180deg)}.nut-log-meal:not([open]) .nut-meal-title{border-bottom:0}
