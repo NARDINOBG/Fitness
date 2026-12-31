@@ -133,9 +133,15 @@ function goalReportValue(g,d=todayISO()){
  return [null,''];
 }
 function goalCardIcon(g){
- const scale='<rect x="2" y="2" width="20" height="20" rx="4"/><path d="M6 10a6 6 0 0 1 12 0H6Zm6-1 3-3M7 7l1 1m9-1-1 1"/><text x="9.5" y="15" stroke="none" fill="currentColor" font-size="5.8" font-weight="700">kg</text>';
- const paths={'General fitness':'<path d="M2 12h5l3-7 4 14 3-7h5"/>','Mobility':'<circle cx="12" cy="4" r="2"/><path d="m4 9 8 3 8-3M12 7v6l-6 8m6-8 6 8"/>','Fat loss':'<path d="M12 2c2 6 7 8 7 13a7 7 0 0 1-14 0c0-3 2-6 4-8 0 4 3 5 3-5Z"/>','Weight goal':scale,'Weight loss':scale+'<path d="M12 16v4m-2-2 2 2 2-2"/>','Weight gain':scale+'<path d="M12 20v-4m-2 2 2-2 2 2"/>','Muscle gain':'<path d="M3 19Q2 16 5 12L8 7 7 4Q8 2 11 3L13 5 11 8 10 12Q14 9 17 11Q22 12 21 17Q20 21 14 21H7Q4 21 3 19Z M10 12Q9 15 12 16 M8 5l3 1"/>','Strength':'<path d="M7 12h10M3 7v10m3-13v16m12-16v16m3-13v10"/>'};
- return '<svg class="goal-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[g]||'')+'</svg>';
+ const scale='<path d="M8 4H5Q2 4 2 7V19Q2 22 5 22H19Q22 22 22 19V7Q22 4 19 4H16"/><circle cx="12" cy="5.2" r="3.7"/><path d="M12 5.2l1.3-1.9M5.4 11.7Q5.4 9.7 7.1 10.2Q12 13 16.9 10.2Q18.6 9.7 18.6 11.7V17.6Q18.6 19.5 16.8 19.5H7.2Q5.4 19.5 5.4 17.6Z"/>';
+ const shapes={
+ 'General fitness':'<path d="M2.4 11.9C.9 7.5 3.2 3.5 7 3.1C9.5 2.8 11 4.4 12 6.5C13 4.4 14.5 2.8 17 3.1C20.8 3.5 23.1 7.5 21.6 11.9Q21 13.5 18.9 13.5H15.2L13.7 11.5L12.5 17L11.1 9.8L9.8 14.3L8.9 13.5H3.9Q1.7 13.5 3.4 16Q6.7 19.8 12 22Q17.2 19.7 20.3 16.1"/>',
+ 'Mobility':'<circle cx="12" cy="4" r="2"/><path d="m4 9 8 3 8-3M12 7v6l-6 8m6-8 6 8"/>',
+ 'Fat loss':'<path d="M12 2c2 6 7 8 7 13a7 7 0 0 1-14 0c0-3 2-6 4-8 0 4 3 5 3-5Z"/>',
+ 'Weight goal':scale,'Weight loss':scale+'<path d="M12 13.6V17.3M10.2 15.7L12 17.5L13.8 15.7"/>','Weight gain':scale+'<path d="M12 17.5V13.8M10.2 15.4L12 13.6L13.8 15.4"/>',
+ 'Muscle gain':'<path d="M2.4 17.8C2.5 14.7 5.9 7 8.7 4.1Q10 2.4 12 2.4H14.3Q16 2.6 16.4 5.2Q16.6 7.2 14.8 7.6H12.7Q11.6 7.6 11.8 6.4Q11.4 6.8 11.1 8.2L10.6 12.2C12.7 10.2 15.5 10.2 16.9 12.4C19.1 10 22.5 11.5 22.4 15Q22.3 20.7 13.5 21.3Q7.4 21.7 2.4 17.8Z M10.6 12.2L8.3 15.2 M10.5 15.4Q13.7 17.6 17 15.7 M11.8 6.4L13.6 5.8"/>',
+ 'Strength':'<rect x="4.2" y="4.8" width="4.8" height="14.4" rx="1.65"/><rect x="15" y="4.8" width="4.8" height="14.4" rx="1.65"/><path d="M4.2 7.5H2.8Q1.7 7.5 1.7 9V15Q1.7 16.5 2.8 16.5H4.2M19.8 7.5H21.2Q22.3 7.5 22.3 9V15Q22.3 16.5 21.2 16.5H19.8M9 10.8H15M9 13.2H15M1.7 11.2H.8V12.8H1.7M22.3 11.2H23.2V12.8H22.3M6.1 6.7V9M16.9 6.7V9"/>'};
+ return '<svg class="goal-card-icon" viewBox="0 0 24 24" fill="none" stroke="#e0bd78" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(shapes[g]||'')+'</svg>';
 }
 function goalMiniReport(){
  const t=tr,selected=goalValues(),weight=selected.includes('Weight gain')?'Weight gain':selected.includes('Weight loss')?'Weight loss':'Weight goal',rows=[['General fitness','Mobility'],['Fat loss',weight],['Muscle gain','Strength']];
