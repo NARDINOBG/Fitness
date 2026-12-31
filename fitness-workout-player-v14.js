@@ -97,12 +97,32 @@ function wpTimedHold(x,k){
  return {target:Number.isInteger(n)&&n>0&&n<=999?n:null};
 }
 function wpIsBody(s,x){return s.equipment==='Bodyweight only'||x?.[4]?.bodyweight===true||(x?.[4]?.weighted!==true&&/\b(plank|wall sit|dead hang|hollow hold)\b/i.test(String(x?.[0]||'')))}
+/* Load guidance: coach-approved prescription or repeat a recent, comparable logged load.
+   Body size/BMI alone does not determine exercise capacity; no automatic load increases.
+   https://pubmed.ncbi.nlm.nih.gov/41843416/ */
+function wpSuggestedLoad(s,x,k,reps,profile,logs,painReported){
+ if(wpIsBody(s,x))return {load:'',source:null,kg:null};
+ const cfg=x?.[4]||{},row=cfg.prescribedSets?.[k]||{},age=Number(profile?.age),blocked=painReported||!Number.isFinite(age)||age<18;
+ const convert=(kg,source)=>({load:Math.round(kg*(s.loadUnit==='lb'?wpLbPerKg:1)*100)/100,source,kg});
+ const prescribed=raw=>typeof raw==='number'&&Number.isFinite(raw)&&raw>=0;
+ const declared=(raw,unit)=>convert(raw/(unit==='lb'?wpLbPerKg:1),'plan');
+ if(prescribed(row.load)&&(!blocked||row.coachApproved===true||cfg.coachApproved===true))return declared(row.load,row.loadUnit??cfg.loadUnit??'kg');
+ if(blocked)return prescribed(cfg.load)&&cfg.coachApproved===true?declared(cfg.load,cfg.loadUnit??'kg'):{load:'',source:null,kg:null};
+ const same=r=>r&&!r.skipped&&r.exercise===x[0]&&Number.isFinite(r.weight)&&r.weight>=0&&(r.prescribedReps??r.reps)===reps&&!Number.isFinite(r.actualHoldSeconds);
+ const unsafe=rows=>rows.some(r=>r&&r.exercise===x[0]&&r.skipped&&['pain','fatigue'].includes(r.reasonCode));
+ const current=s.sets||[];
+ if(!unsafe(current)){const last=current.filter(same).at(-1);if(last)return convert(last.weight,'same-session')}
+ if(prescribed(cfg.load))return declared(cfg.load,cfg.loadUnit??'kg');
+ if(s.previewOnly||unsafe(current))return {load:'',source:null,kg:null};
+ const date=journeyDate(s.date);
+ if(!date)return {load:'',source:null,kg:null};
+ const history=(logs||[]).filter(l=>l&&!l.previewOnly&&l.location===s.location&&l.equipment===s.equipment&&journeyDate(l.date)&&l.date<s.date&&date-journeyDate(l.date)<=28*86400000&&Array.isArray(l.sets)&&l.sets.some(r=>r?.exercise===x[0])).sort((a,b)=>b.date.localeCompare(a.date));
+ if(history.length){const lastLog=history[0];if(!unsafe(lastLog.sets)){let last=lastLog.sets.filter(same).at(-1);if(last)return convert(last.weight,'history')}}
+ return {load:'',source:null,kg:null};
+}
 function wpSetDefaults(x,k){
- const cfg=x?.[4]||{},row=cfg.prescribedSets?.[k]||{},raw=row.load??cfg.load,unit=row.loadUnit??cfg.loadUnit??'kg';
- const valid=typeof raw==='number'&&Number.isFinite(raw)&&raw>=0;
- const load=valid?Math.round(raw*(session.loadUnit===unit?1:unit==='lb'?1/wpLbPerKg:wpLbPerKg)*100)/100:'';
- const reps=row.reps??cfg.reps;
- return {load,reps:Number.isInteger(reps)&&reps>0&&reps<=999?reps:8};
+ const cfg=x?.[4]||{},row=cfg.prescribedSets?.[k]||{},r=row.reps??cfg.reps,reps=Number.isInteger(r)&&r>0&&r<=999?r:8;
+ return {...wpSuggestedLoad(session,x,k,reps,db.profile,db.logs,wpPainReported()),reps};
 }
 function wpDraft(el){
  if(session?.stage!==2||!['load','hold'].includes(el.name))return;
@@ -134,10 +154,10 @@ function wpRecord(form){
  const s=session;if(s?.stage!==2||!wpRemaining(s.exercise))return;
  const i=s.exercise,x=s.plan[i],n=wpSets(i).length;
  if(Number(form.dataset.set)!==n)return;
- const {reps:base}=wpSetDefaults(x,n),extra=0,hold=wpTimedHold(x,n),actualHold=hold?wpReadValue(form.elements.hold,'reps'):null;if(hold&&(actualHold===undefined||actualHold===null))return;
+ const def=wpSetDefaults(x,n),base=def.reps,extra=0,hold=wpTimedHold(x,n),actualHold=hold?wpReadValue(form.elements.hold,'reps'):null;if(hold&&(actualHold===undefined||actualHold===null))return;
  const enteredWeight=wpReadValue(form.elements.load,'load');if(enteredWeight===undefined)return;if(!wpIsBody(s,x)&&enteredWeight===null){form.elements.load.setCustomValidity(tr('Enter the weight you used (0 if no added load).','وزنه‌ای که استفاده کردی وارد کن (اگر وزنه نداشتی، صفر).'));form.elements.load.reportValidity();return;}
  const weight=wpIsBody(s,x)?'Bodyweight':enteredWeight===null?null:s.loadUnit==='lb'?enteredWeight/wpLbPerKg:enteredWeight;
- s.sets.push({exercise:x[0],exerciseIndex:i,setNumber:n+1,reps:hold?null:base,prescribedReps:hold?null:base,repsSource:hold?'timed-hold':'prescribed',actualHoldSeconds:hold?actualHold:null,prescribedHoldSeconds:hold?.target??null,extraReps:extra,weight,enteredWeight,weightUnit:s.loadUnit,skipped:false});
+ s.sets.push({exercise:x[0],exerciseIndex:i,setNumber:n+1,reps:hold?null:base,prescribedReps:hold?null:base,repsSource:hold?'timed-hold':'prescribed',actualHoldSeconds:hold?actualHold:null,prescribedHoldSeconds:hold?.target??null,suggestedWeightKg:def.kg,suggestionSource:def.source,extraReps:extra,weight,enteredWeight,weightUnit:s.loadUnit,skipped:false});
  if(s.drafts)delete s.drafts[i+':'+n];
  delete s.lastSkippedExercise;
  const seconds=wpRestSeconds(x,n);
@@ -273,7 +293,7 @@ function wpRevealSet(){
 }
 function wpSetTable(i,count){
  const s=session,x=s.plan[i],saved=wpSets(i),skippedStart=wpSkippedStart(saved),body=wpIsBody(s,x),unit=s.loadUnit;
- const weightLabel=tr('Weight','وزنه')+' ('+(unit==='lb'?'lb':tr('kg','کیلو'))+')',withScroll=count>4;
+ const weightLabel=tr('Weight','وزنه')+' ('+(unit==='lb'?'lb':tr('kg','کیلوگرم'))+')',withScroll=count>4;
  const heading='<div class="wp-set-head"><span>'+tr('Set','ست')+'</span>'+(body?'':'<span>'+weightLabel+'</span>')+'<span>'+(wpTimedHold(x,0)?tr('Seconds','ثانیه'):tr('Reps','تکرار'))+'</span><span>'+tr('Tempo','تمپو')+'</span><span>'+tr('Rest','استراحت')+'</span><span></span></div>';
  const rows=Array.from({length:count},(_,k)=>{
   const r=saved[k],active=k===saved.length,def=wpSetDefaults(x,k),draft=s.drafts?.[i+':'+k]||{};
@@ -288,7 +308,7 @@ function wpSetTable(i,count){
  const repsCell=hold?(r&&!r.skipped?esc(r.actualHoldSeconds)+' '+tr('s','ث'):active?'<input type="text" inputmode="numeric" name="hold" autocomplete="off" value="'+esc(draft.hold??'')+'" aria-label="'+tr('Actual seconds','ثانیه واقعی')+'" oninput="wpDraft(this)" style="width:100%;min-width:0;padding:3px"><small>'+tr('Target','هدف')+' '+(hold.target??'—')+' '+tr('s','ث')+'</small>':(hold.target??'—')+' '+tr('s','ث')):esc(n)+(kind==='one-and-a-half'?'<small>(1+½)</small>':method&&kind!=='multiple-sets'?'<small dir="'+tr('ltr','rtl')+'" title="'+esc(wpTrainingMethod(m)+wpMethodNote(m))+'">'+esc(method)+'</small>':'');
   const restSeconds=wpRestSeconds(x,k),isLive=s.rest?.exercise===i&&s.rest?.setIndex===k&&wpRestRemaining()>0;
   return '<form class="wp-set-row '+(r?r.skipped?'skipped':'logged':active?'current':'')+'" data-set="'+k+'" onsubmit="event.preventDefault();wpRecord(this)" novalidate><span class="wp-set-number">'+(k+1)+'</span>'+
-   (body?'':'<input type="text" dir="ltr" inputmode="decimal" autocomplete="off" name="load" value="'+esc(load)+'" aria-label="'+weightLabel+' · '+tr('Set','ست')+' '+(k+1)+'" '+(active?'oninput="wpDraft(this)"':'disabled')+'>')+
+   (body?'':'<input type="text" dir="ltr" inputmode="decimal" autocomplete="off" name="load" value="'+esc(load)+'" placeholder="'+esc(tr('Starting weight','وزنهٔ اولیه'))+'" title="'+esc(def.source==='plan'?tr('Suggested by the plan','وزنهٔ پیشنهادی برنامه'):def.source==='history'?tr('Suggested from your recent record','پیشنهاد از تمرین قبلی'):def.source==='same-session'?tr('Previous set weight','وزنه ست قبلی'):tr('Enter a comfortable starting weight','وزنهٔ اولیهٔ مناسب را وارد کن'))+'" aria-label="'+weightLabel+' · '+tr('Set','ست')+' '+(k+1)+'" '+(active?'oninput="wpDraft(this)"':'disabled')+'>')+
    '<span class="wp-set-reps" dir="ltr">'+repsCell+'</span>'+
    '<span class="wp-set-tempo" dir="ltr" title="'+esc(t?.help||'')+'">'+esc(t?.label||'—')+'</span>'+
    '<span class="wp-set-rest'+(isLive?' wp-row-rest-live':'')+'" data-planned="'+restSeconds+'">'+(end?'—':'<b>'+(isLive?wpRestRemaining():restSeconds)+'</b><small>'+tr('s','ث')+'</small>')+'</span>'+
