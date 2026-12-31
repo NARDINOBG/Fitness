@@ -84,12 +84,19 @@ function wpSelect(i){
  if(session?.stage!==2||!Number.isInteger(i)||!session.plan[i])return;
  session.exercise=i;wpSave();workout();document.getElementById('wp-tile-'+i)?.focus({preventScroll:true});
 }
-function wpTapGo(){if(session?.stage===0){session.stage=2;session.exercise=wpUnfinished()[0]??0;wpSave();workout();window.scrollTo(0,0)}}
+function wpTapGo(){if(session?.stage===0){session.stage=2;session.mainStartedAt=Date.now();session.exercise=wpUnfinished()[0]??0;wpSave();workout();window.scrollTo(0,0)}}
 const wpLbPerKg=2.20462262185;
 function wpDigits(value){
  return String(value??'').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632))).replace(/[٫,]/g,'.').replace(/[−]/g,'-');
 }
-function wpIsBody(s,x){return s.equipment==='Bodyweight only'||x?.[4]?.bodyweight===true}
+function wpTimedHold(x,k){
+ const cfg=x?.[4]||{},r=cfg.prescribedSets?.[k]||{},name=String(x?.[0]||'');
+ const explicit=r.setType==='timed-hold'||cfg.setType==='timed-hold'||r.isTimedHold===true||cfg.isTimedHold===true||/\b(plank|wall sit|dead hang|hollow hold|isometric hold)\b/i.test(name);
+ if(!explicit)return null;
+ const n=r.holdSeconds??cfg.holdSeconds??r.tempo?.holdSeconds??cfg.tempo?.holdSeconds;
+ return {target:Number.isInteger(n)&&n>0&&n<=999?n:null};
+}
+function wpIsBody(s,x){return s.equipment==='Bodyweight only'||x?.[4]?.bodyweight===true||(x?.[4]?.weighted!==true&&/\b(plank|wall sit|dead hang|hollow hold)\b/i.test(String(x?.[0]||'')))}
 function wpSetDefaults(x,k){
  const cfg=x?.[4]||{},row=cfg.prescribedSets?.[k]||{},raw=row.load??cfg.load,unit=row.loadUnit??cfg.loadUnit??'kg';
  const valid=typeof raw==='number'&&Number.isFinite(raw)&&raw>=0;
@@ -98,7 +105,7 @@ function wpSetDefaults(x,k){
  return {load,reps:Number.isInteger(reps)&&reps>0&&reps<=999?reps:8};
 }
 function wpDraft(el){
- if(session?.stage!==2||el.name!=='load')return;
+ if(session?.stage!==2||!['load','hold'].includes(el.name))return;
  const i=session.exercise,k=Number(el.form.dataset.set),s=session;
  if(k!==wpSets(i).length)return;
  const value=wpDigits(el.value);
@@ -110,7 +117,7 @@ function wpDraft(el){
 }
 function wpAfterSet(i){
  const still=wpUnfinished();
- if(!still.length){session.stage=3;wpEndRest();}
+ if(!still.length){session.mainFinishedAt=Date.now();session.stage=3;wpEndRest();}
  else if(!wpRemaining(i)){session.exercise=still.find(x=>x>i)??still[0];}
  wpSave();workout();
 }
@@ -127,10 +134,10 @@ function wpRecord(form){
  const s=session;if(s?.stage!==2||!wpRemaining(s.exercise))return;
  const i=s.exercise,x=s.plan[i],n=wpSets(i).length;
  if(Number(form.dataset.set)!==n)return;
- const {reps:base}=wpSetDefaults(x,n),extra=0;
+ const {reps:base}=wpSetDefaults(x,n),extra=0,hold=wpTimedHold(x,n),actualHold=hold?wpReadValue(form.elements.hold,'reps'):null;if(hold&&(actualHold===undefined||actualHold===null))return;
  const enteredWeight=wpReadValue(form.elements.load,'load');if(enteredWeight===undefined)return;if(!wpIsBody(s,x)&&enteredWeight===null){form.elements.load.setCustomValidity(tr('Enter the weight you used (0 if no added load).','وزنه‌ای که استفاده کردی وارد کن (اگر وزنه نداشتی، صفر).'));form.elements.load.reportValidity();return;}
  const weight=wpIsBody(s,x)?'Bodyweight':enteredWeight===null?null:s.loadUnit==='lb'?enteredWeight/wpLbPerKg:enteredWeight;
- s.sets.push({exercise:x[0],exerciseIndex:i,setNumber:n+1,reps:base,prescribedReps:base,repsSource:'prescribed',extraReps:extra,weight,enteredWeight,weightUnit:s.loadUnit,skipped:false});
+ s.sets.push({exercise:x[0],exerciseIndex:i,setNumber:n+1,reps:hold?null:base,prescribedReps:hold?null:base,repsSource:hold?'timed-hold':'prescribed',actualHoldSeconds:hold?actualHold:null,prescribedHoldSeconds:hold?.target??null,extraReps:extra,weight,enteredWeight,weightUnit:s.loadUnit,skipped:false});
  if(s.drafts)delete s.drafts[i+':'+n];
  delete s.lastSkippedExercise;
  const seconds=wpRestSeconds(x,n);
@@ -267,7 +274,7 @@ function wpRevealSet(){
 function wpSetTable(i,count){
  const s=session,x=s.plan[i],saved=wpSets(i),skippedStart=wpSkippedStart(saved),body=wpIsBody(s,x),unit=s.loadUnit;
  const weightLabel=tr('Weight','وزنه')+' ('+(unit==='lb'?'lb':tr('kg','کیلو'))+')',withScroll=count>4;
- const heading='<div class="wp-set-head"><span>'+tr('Set','ست')+'</span>'+(body?'':'<span>'+weightLabel+'</span>')+'<span>'+tr('Reps','تکرار')+'</span><span>'+tr('Tempo','تمپو')+'</span><span>'+tr('Rest','استراحت')+'</span><span></span></div>';
+ const heading='<div class="wp-set-head"><span>'+tr('Set','ست')+'</span>'+(body?'':'<span>'+weightLabel+'</span>')+'<span>'+(wpTimedHold(x,0)?tr('Seconds','ثانیه'):tr('Reps','تکرار'))+'</span><span>'+tr('Tempo','تمپو')+'</span><span>'+tr('Rest','استراحت')+'</span><span></span></div>';
  const rows=Array.from({length:count},(_,k)=>{
   const r=saved[k],active=k===saved.length,def=wpSetDefaults(x,k),draft=s.drafts?.[i+':'+k]||{};
   const load=r&&!r.skipped?(r.enteredWeight??(typeof r.weight==='number'?Math.round(r.weight*(unit==='lb'?wpLbPerKg:1)*100)/100:'')):(draft.load??def.load);
@@ -277,11 +284,12 @@ function wpSetTable(i,count){
   const action=r?(r.skipped?off+(k===skippedStart?'<button type="button" class="wp-set-undo" aria-label="'+restore+' · '+tr('Set','ست')+' '+(k+1)+'" onclick="wpRestoreSets('+i+','+k+')">'+restore+'</button>':''):'<span class="wp-set-check" role="img" aria-label="'+tr('Done','انجام شد')+'">✓</span>'):active?'<button type="submit" class="primary wp-set-done">'+done+'</button><button type="button" class="wp-set-skip" onclick="wpSkip('+k+')">'+tr('Skip','رد کردن')+'</button>':off;
   const t=wpTempo(x,k),m=x?.[4]?.prescribedSets?.[k]?.method??x?.[4]?.method,kind=typeof m==='string'?m:m?.kind;
   const method=kind==='last-rep-pause'?tr('Last rep pause','مکث آخر'):kind==='one-and-a-half'?tr('1½ Reps','یک‌ونیم'):wpTrainingMethod(m);
-  const n=r&&!r.skipped?(r.actualReps??r.reps):def.reps;
+  const hold=wpTimedHold(x,k),n=r&&!r.skipped?(r.actualReps??r.reps):def.reps;
+ const repsCell=hold?(r&&!r.skipped?esc(r.actualHoldSeconds)+' '+tr('s','ث'):active?'<input type="text" inputmode="numeric" name="hold" autocomplete="off" value="'+esc(draft.hold??'')+'" aria-label="'+tr('Actual seconds','ثانیه واقعی')+'" oninput="wpDraft(this)" style="width:100%;min-width:0;padding:3px"><small>'+tr('Target','هدف')+' '+(hold.target??'—')+' '+tr('s','ث')+'</small>':(hold.target??'—')+' '+tr('s','ث')):esc(n)+(kind==='one-and-a-half'?'<small>(1+½)</small>':method&&kind!=='multiple-sets'?'<small dir="'+tr('ltr','rtl')+'" title="'+esc(wpTrainingMethod(m)+wpMethodNote(m))+'">'+esc(method)+'</small>':'');
   const restSeconds=wpRestSeconds(x,k),isLive=s.rest?.exercise===i&&s.rest?.setIndex===k&&wpRestRemaining()>0;
   return '<form class="wp-set-row '+(r?r.skipped?'skipped':'logged':active?'current':'')+'" data-set="'+k+'" onsubmit="event.preventDefault();wpRecord(this)" novalidate><span class="wp-set-number">'+(k+1)+'</span>'+
    (body?'':'<input type="text" dir="ltr" inputmode="decimal" autocomplete="off" name="load" value="'+esc(load)+'" aria-label="'+weightLabel+' · '+tr('Set','ست')+' '+(k+1)+'" '+(active?'oninput="wpDraft(this)"':'disabled')+'>')+
-   '<span class="wp-set-reps" dir="ltr">'+esc(n)+(kind==='one-and-a-half'?'<small>(1+½)</small>':method&&kind!=='multiple-sets'?'<small dir="'+tr('ltr','rtl')+'" title="'+esc(wpTrainingMethod(m)+wpMethodNote(m))+'">'+esc(method)+'</small>':'')+'</span>'+
+   '<span class="wp-set-reps" dir="ltr">'+repsCell+'</span>'+
    '<span class="wp-set-tempo" dir="ltr" title="'+esc(t?.help||'')+'">'+esc(t?.label||'—')+'</span>'+
    '<span class="wp-set-rest'+(isLive?' wp-row-rest-live':'')+'" data-planned="'+restSeconds+'">'+(end?'—':'<b>'+(isLive?wpRestRemaining():restSeconds)+'</b><small>'+tr('s','ث')+'</small>')+'</span>'+
    '<div class="wp-set-actions">'+action+'</div></form>';
@@ -324,16 +332,52 @@ function wpCompletionStars(completion,prefix='wp-star',size=32){
  const value=completion==null?0:completion/20,label=completion==null?tr('Not recorded','هنوز ثبت نشده'):tr('Completion rating','ستارهٔ تکمیل تمرین')+' '+value.toFixed(1)+' / 5';
  return '<span aria-label="'+label+'" role="img" style="display:inline-flex;gap:3px;align-items:center;white-space:nowrap" dir="ltr">'+Array.from({length:5},(_,j)=>{const fill=Math.max(0,Math.min(100,(value-j)*100)),id=prefix+'-'+j;return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="'+id+'"><stop offset="'+fill+'%" stop-color="#e0bd78"/><stop offset="'+fill+'%" stop-color="#203d35"/></linearGradient></defs><path d="M12 2.8l2.9 6 6.6 1-4.8 4.7 1.2 6.6-5.9-3.1-5.9 3.1 1.2-6.6-4.8-4.7 6.6-1z" fill="url(#'+id+')" stroke="#e0bd78" stroke-width="1.3" stroke-linejoin="round"/></svg>'}).join('')+'</span>';
 }
+/* 2024 Adult Compendium, code 02054 (3.5 MET): varied resistance training, 8–15 reps.
+   Active kcal above rest = (MET - 1) × kg × actual workout hours.
+   https://pacompendium.com/conditioning-exercise/ */
+function wpEstimatedActiveKcal(s,minutes,kg,age){
+ if(!Number.isFinite(minutes)||minutes<=0||minutes>180||!Number.isFinite(kg)||kg<=0||!Number.isFinite(age)||age<19||age>59)return null;
+ const rows=(s?.sets||[]).filter(r=>r&&!r.skipped);
+ if(rows.length<2||new Set(rows.map(r=>r.exercise)).size<2||rows.some(r=>!Number.isFinite(r.weight)||r.weight<=0||!Number.isFinite(r.reps)||r.reps<8||r.reps>15||Number.isFinite(r.actualHoldSeconds)))return null;
+ return Math.round((3.5-1)*kg*minutes/60);
+}
+function wpWorkoutWeightKg(s){
+ const p=db.profile||{},entry=typeof trackEntries==='function'?trackEntries('weight').filter(([date,v])=>date<=s.date&&Number.isFinite(v)&&v>0)[0]:null;
+ const v=entry?entry[1]:Number(p.weight),unit=entry&&typeof trackUnit==='function'?trackUnit('weight'):p.weightUnit;
+ return Number.isFinite(v)&&v>0?v/(unit==='lb'?wpLbPerKg:1):null;
+}
+function wpMeasuredWorkoutMinutes(s){
+ if(Object.hasOwn(s,'workoutMinutes'))return s.workoutMinutes;
+ if(!Number.isFinite(s.mainStartedAt)||!Number.isFinite(s.mainFinishedAt))return null;
+ const n=Math.round((s.mainFinishedAt-s.mainStartedAt)/60000);
+ return n>=1&&n<=180?n:null;
+}
+function wpEnergySummary(){
+ const s=session,t=tr,kg=wpWorkoutWeightKg(s),age=Number(db.profile.age),m=wpMeasuredWorkoutMinutes(s);
+ if(wpEstimatedActiveKcal(s,1,kg,age)===null)return '';
+ const kcal=wpEstimatedActiveKcal(s,m,kg,age);
+ return '<div class="wp-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px"><label style="margin:0">'+t('Workout minutes','مدت تمرین (دقیقه)')+' <input id="wp-duration-minutes" type="number" min="1" max="180" step="1" inputmode="numeric" value="'+esc(m??'')+'" onchange="wpUpdateEnergy(this)" style="width:88px;padding:8px;margin:0" title="'+t('Exclude long interruptions','وقفه‌های طولانی را کم کن')+'"></label><span><small>'+t('Calories burned','کالری مصرف‌شده')+'</small> <strong id="wp-calorie-estimate" style="color:#e0bd78" title="2024 Adult Compendium 02054 · active kcal">'+(kcal===null?'—':'≈ '+kcal+' kcal')+'</strong></span></div>';
+}
+function wpUpdateEnergy(el){
+ if(!session||!el.checkValidity())return;
+ const m=el.value===''?null:Number(el.value),kcal=wpEstimatedActiveKcal(session,m,wpWorkoutWeightKg(session),Number(db.profile.age));session.workoutMinutes=m;const out=document.getElementById('wp-calorie-estimate');if(out)out.textContent=kcal===null?'—':'≈ '+kcal+' kcal';wpSave();
+}
+function wpCaptureEnergy(){
+ const s=session,el=document.getElementById('wp-duration-minutes');if(!el)return true;if(!el.reportValidity())return false;
+ const m=el.value===''?null:Number(el.value),kcal=wpEstimatedActiveKcal(s,m,wpWorkoutWeightKg(s),Number(db.profile.age));s.workoutMinutes=m;
+ if(kcal!==null){s.energyEstimateKcal=kcal;s.energyEstimateMethod='Adult Compendium 02054 · active MET estimate';s.energyEstimateWeightKg=wpWorkoutWeightKg(s);}else{delete s.energyEstimateKcal;delete s.energyEstimateMethod;}
+ return true;
+}
 function wpSummary(){
  const s=session,sets=s.sets,total=s.plan.reduce((n,x)=>n+wpSetCount(x),0),finished=sets.filter(x=>!x.skipped).length;
  const skipped=sets.filter(x=>x.skipped).length;
  const completion=wpCompletionPercent(finished,total);
  const starHtml='<div style="text-align:center;margin:9px auto">'+wpCompletionStars(completion,'wp-summary',32)+'</div><div style="text-align:center;margin-bottom:12px"><strong style="font-size:25px;color:#b6ef59">'+(completion===null?'—':Math.round(completion)+'%')+'</strong> <small>'+tr('of planned sets completed','از ست‌های برنامه انجام شد')+'</small></div>';const count=(v,label,color)=>'<div style="text-align:center;min-width:0;border:1px solid #365953;border-radius:10px;padding:10px 5px;background:#153431"><strong style="display:block;font-size:23px;color:'+color+'">'+v+'</strong><small style="display:block;font-size:12px;color:#e1f0e7">'+label+'</small></div>';
- return '<div class="wp-card"><h3>'+tr('Today’s workout record','رکورد تمرین امروز')+'</h3>'+starHtml+'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">'+count(total,tr('Planned sets','کل ست‌های برنامه'),'#e0bd78')+count(finished,tr('Completed','انجام‌شده'),'#b6ef59')+count(skipped,tr('Skipped','انصراف داده‌شده'),'#ffad82')+'</div></div><details class="wp-card"><summary style="cursor:pointer;color:#e0bd78">'+tr('Set details & recorded weights','جزئیات ست‌ها و وزنه‌ها')+'</summary><ul>'+sets.map(r=>'<li>'+esc(wpName(s.plan[r.exerciseIndex]||[r.exercise]))+' · '+tr('Set','ست')+' '+(r.setNumber||'—')+' · '+(r.skipped?tr('Skipped','رد شد')+((wpSkipReason(r.reasonCode)||r.reason)?' · '+esc(wpSkipReason(r.reasonCode)||r.reason):''):r.reps+' '+(r.repsSource==='prescribed'?tr('planned reps','تکرار برنامه') : tr('reps','تکرار'))+(r.extraReps?' ('+tr('extra','اضافه')+': '+r.extraReps+')':'')+(workoutWeightText(r.weight,r)?' · '+workoutWeightText(r.weight,r):''))+'</li>').join('')+'</ul></details><button type="button" class="primary" onclick="wpFinish()">'+tr('Finish today’s workout','پایان جلسهٔ تمرینی امروز')+'</button>';
+ return '<div class="wp-card"><h3>'+tr('Today’s workout record','رکورد تمرین امروز')+'</h3>'+starHtml+'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">'+count(total,tr('Planned sets','کل ست‌های برنامه'),'#e0bd78')+count(finished,tr('Completed','انجام‌شده'),'#b6ef59')+count(skipped,tr('Skipped','انصراف داده‌شده'),'#ffad82')+'</div></div>'+wpEnergySummary()+'<details class="wp-card"><summary style="cursor:pointer;color:#e0bd78">'+tr('Set details & recorded weights','جزئیات ست‌ها و وزنه‌ها')+'</summary><ul>'+sets.map(r=>'<li>'+esc(wpName(s.plan[r.exerciseIndex]||[r.exercise]))+' · '+tr('Set','ست')+' '+(r.setNumber||'—')+' · '+(r.skipped?tr('Skipped','رد شد')+((wpSkipReason(r.reasonCode)||r.reason)?' · '+esc(wpSkipReason(r.reasonCode)||r.reason):''):(Number.isFinite(r.actualHoldSeconds)?r.actualHoldSeconds+' '+tr('sec','ثانیه'):r.reps+' '+(r.repsSource==='prescribed'?tr('planned reps','تکرار برنامه') : tr('reps','تکرار')))+(r.extraReps?' ('+tr('extra','اضافه')+': '+r.extraReps+')':'')+(workoutWeightText(r.weight,r)?' · '+workoutWeightText(r.weight,r):''))+'</li>').join('')+'</ul></details><button type="button" class="primary" onclick="wpFinish()">'+tr('Finish today’s workout','پایان جلسهٔ تمرینی امروز')+'</button>';
 }
 function wpFinish(){
  if(session?.stage!==4||wpUnfinished().length||!(session.warm.coolDone||session.warm.cool?.length===3))return;
- if(!session.previewOnly)wpClear();if(session.drafts)delete session.drafts;
+ if(!wpCaptureEnergy())return;if(!session.previewOnly)wpClear();if(session.drafts)delete session.drafts;
  finishLoggedWorkout();
 }
 function wpExitPreview(){if(typeof wallRigUnmount==='function')wallRigUnmount(app);if(!session?.previewOnly)return;session=null;if(wpTimer!==null){clearInterval(wpTimer);wpTimer=null}dailyWorkoutPage()}
