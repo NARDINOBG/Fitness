@@ -31,10 +31,10 @@ function routineReminders(){
  if(db.testMembership||journeyDate(db.trainingStart)){
   if(goalMeasurementsNeeded(now))items.push([t('Measurements & sizes','اندازه‌ها و سایزها'),trackDateLabel(goalMeasurementDue(now)),"openGoalCheckin(todayISO())"]);
   if(goalValues().includes('Mobility')&&now>=mobilityDue(now)&&!mobilityDates(now).includes(now))items.push([t('Weekly mobility review','ارزیابی هفتگی انعطاف'),trackDateLabel(mobilityDue(now)),"openGoalCheckin(todayISO())"]);
-  if(new Date().getHours()>=18){
+  if(new Date().getHours()>=18||db.logs.some(l=>l.date===now&&wpSessionPerformed(l))){
    if(dashNum(day.water)===null)items.push([t('Daily water','مصرف آب روزانه'),t('Full-day number in glasses.','مجموع آب امروز به لیوان.'),"openWaterLog(todayISO())"]);
    if(nutritionAssigned(now)&&!day.nutritionLog)items.push([t('Meal plan adherence','رعایت برنامهٔ غذایی'),t('Tick the foods consumed from your assigned plan.','خوراکی‌های مصرف‌شده را از وعده‌های برنامه تیک بزن.'),"openCheckin(todayISO(),'nutrition')"]);
-   if(['sleep','sleepQuality','restHours','restQuality'].every(k=>dashNum(day[k])===null))items.push([t('Sleep and rest','خواب و استراحت'),t('Optional daily recovery check-in.','ثبت اختیاری ریکاوری امروز.'),"openCheckin(todayISO(),'recovery')"]);
+   if(['sleep','sleepQuality','restHours','restQuality'].every(k=>dashNum(day[k])===null))items.push([t('Sleep and rest','خواب و استراحت'),t('Record sleep and rest.','خواب و استراحت را ثبت کن.'),"openCheckin(todayISO(),'recovery')"]);
   }
  }
  return items;
@@ -48,7 +48,7 @@ function routineRefreshBell(){
 }
 function routineNotifications(){
  const t=tr,items=routineReminders();
- app.innerHTML='<section class="tracking routine-notices" dir="'+t('ltr','rtl')+'"><div class="track-top"><h2>'+t('Reminders','یادآوری‌ها')+'</h2><button type="button" onclick="fitnessReturn(\'Dashboard\')">'+t('Back to dashboard','بازگشت به داشبورد')+'</button></div><p>'+t('Optional. Missing entries do not stop your programme.','این ثبت‌ها اختیاری‌ان و برنامه رو قفل نمی‌کنن.')+'</p>'+(items.length?items.map(([title,note,go])=>'<article class="track-card routine-notice"><div><b>'+title+'</b><small>'+note+'</small></div><button type="button" onclick="'+go+'">'+t('Open','باز کردن')+'</button></article>').join(''):'<p>'+t('No pending reminders.','فعلاً یادآوری بازی نداری.')+'</p>')+'<small>'+t('Reminders are shown inside the app.','این یادآوری‌ها داخل برنامه نمایش داده می‌شن.')+'</small></section>';
+ app.innerHTML='<section class="tracking routine-notices" dir="'+t('ltr','rtl')+'"><div class="track-top"><h2>'+t('Reminders','یادآوری‌ها')+'</h2><button type="button" onclick="fitnessReturn(\'Dashboard\')">'+t('Back to dashboard','بازگشت به داشبورد')+'</button></div><p>'+t('Complete required records at their scheduled times for better progress assessment.','برای نتیجه‌گیری بهتر، ثبت این موارد در موعد مشخص الزامی است.')+'</p>'+(items.length?items.map(([title,note,go])=>'<article class="track-card routine-notice"><div><b>'+title+'</b><small>'+note+'</small></div><button type="button" onclick="'+go+'">'+t('Open','باز کردن')+'</button></article>').join(''):'<p>'+t('No pending reminders.','فعلاً یادآوری بازی نداری.')+'</p>')+'<small>'+t('Reminders are shown inside the app.','این یادآوری‌ها داخل برنامه نمایش داده می‌شن.')+'</small></section>';
 }
 function routineMeasurePrompt(){
  const {due}=routineMeasureReminder();
@@ -71,7 +71,7 @@ function trackingPage(){
  const g=trackState.group,d=trackState.date,fields=trackGroups[g],row=db.daily[d]||{},draft=trackDrafts.get(d+'|'+g)||{},dir=t('ltr','rtl');
  const labels={body:['◎',t('Body measurements','اندازه‌های بدن')],food:['■',t('Daily water','مصرف آب روزانه')],activity:['●',t('Sleep and rest','خواب و استراحت')]};
  const tabs=Object.entries(labels).map(([k,[i,l]])=>'<button type="button" id="track-tab-'+k+'" class="track-tab-'+k+'" aria-pressed="'+(k===g)+'" onclick="trackSetGroup(\''+k+'\')"><i aria-hidden="true">'+i+'</i>'+l+'</button>').join('');
- const mealTab=checkMealPlan().length?'<button type="button" onclick="openCheckin(trackState.date,\'nutrition\')">'+t('Meal adherence','رعایت برنامهٔ غذایی')+'</button>':'';
+ const mealTab=(nutritionEntitled()||nutritionPreview())?'<button type="button" onclick="openCheckin(trackState.date,\'nutrition\')">'+t('Nutrition','تغذیه روزانه')+'</button>':'';
  const note=g==='body'?t('Log the date you actually measured. Today is the default. Earlier dates are only for measurements you already took.','تاریخی رو بزن که واقعاً اندازه گرفتی. پیش‌فرض امروز است؛ تاریخ قبلی فقط برای اندازه‌ایه که همون موقع گرفتی.'):g==='food'?t('Use the same glass size. Full day includes water before and during the workout.','اندازهٔ لیوان ثابت باشد. مجموع روز شامل آب قبل و حین تمرین است؛ دوباره جمع نکن.'):t('Sleep and rest are optional and separate.','خواب و استراحت جدا و اختیاری‌ان.');
  const inputs=fields.map(([k,en,fa,u,min,max])=>{
   const v=Object.hasOwn(draft,k)?draft[k]:trackValue(k,row)??'',q=['sleepQuality','restQuality'].includes(k);

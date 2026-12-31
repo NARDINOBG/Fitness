@@ -26,85 +26,122 @@ function checkReminder(){
  return '<aside class="track-entry check-reminder" dir="'+tr('ltr','rtl')+'"><div><b>'+tr('Post-workout check-in','ثبت بعد از تمرین')+'</b><small>'+tr('Still to log: ','هنوز ثبت نشده: ')+trackFormat(pending.length)+' '+tr('days','روز')+'</small></div><button type="button" onclick="openCheckin(\''+pending[0]+'\')">'+tr('Open check-in','تکمیل ثبت')+'</button></aside>';
 }
 
-/* Date-specific food plans: food portion weight is independent from nutrient weight. */
+/* Reference-based portions, weekly programs, and one selected food per slot. */
 const nutritionCore=[['protein','Protein','پروتئین','g'],['carbs','Carbohydrates','کربوهیدرات','g'],['fat','Fat','چربی','g'],['calories','Energy','انرژی','kcal'],['fiber','Fibre','فیبر','g'],['leucine','Leucine','لوسین','g'],['vitaminC','Vitamin C','ویتامین C','mg'],['iron','Iron','آهن','mg']];
+const nutDays=[['Saturday','شنبه'],['Sunday','یک‌شنبه'],['Monday','دوشنبه'],['Tuesday','سه‌شنبه'],['Wednesday','چهارشنبه'],['Thursday','پنج‌شنبه'],['Friday','جمعه']];
+const nutCuisines=[['iranian','Iranian','ایرانی'],['middle-eastern','Middle Eastern','خاورمیانه‌ای'],['mediterranean','Mediterranean','مدیترانه‌ای'],['european','European','اروپایی'],['south-asian','South Asian','جنوب آسیا'],['east-asian','East / Southeast Asian','شرق و جنوب‌شرق آسیا'],['latin','Latin American','آمریکای لاتین'],['african','African','آفریقایی'],['international','Australian / International','استرالیایی / بین‌المللی']];
+let nutWeekDay=null,nutPeriodId=null;
 function nutritionEntitled(){return (db.testMembership?.extras||[]).includes(1)}
 function nutritionPreview(){try{return new URLSearchParams(location.search).get('nutrition-preview')==='1'}catch{return false}}
-function nutritionSample(){
- // Explicitly fictional test fixture, not dietary recommendations or measured food data.
- const item=(id,en,fa,qty,protein,carbs,fat,calories)=>({id,label:tr(en,fa),quantity:qty,unit:'g',nutrients:{protein,carbs,fat,calories}});
- const meal=(id,en,fa,foods)=>({id,label:tr(en,fa),foods});
- return {id:'demo-six-meals-v1',sample:true,meals:[
- meal('breakfast','Breakfast','صبحانه',[item('egg','Egg','تخم‌مرغ',150,18,1,15,211),item('bread','Bread','نان',60,6,30,2,162)]),
- meal('morning','Morning snack','میان‌وعده صبح',[item('yogurt','Yogurt','ماست',170,10,12,4,124)]),
- meal('lunch','Lunch','ناهار',[item('chicken','Chicken','مرغ',150,40,0,5,205),item('rice','Rice','برنج پخته',160,4,45,1,205),item('veg','Vegetables','سبزیجات',100,2,8,0,40)]),
- meal('afternoon','Afternoon snack','میان‌وعده عصر',[item('apple','Apple','سیب',150,0,20,0,80)]),
- meal('dinner','Dinner','شام',[item('fish','Fish','ماهی',150,31,0,9,205),item('potato','Potato','سیب‌زمینی',150,3,27,0,120)]),
- meal('evening','Last meal','وعدهٔ پایانی',[item('milk','Milk','شیر',200,7,10,5,113)])]};
+function nutDayIndex(d){return (journeyDate(d).getUTCDay()+1)%7}
+function nutShift(d,n){return roadmapISO(journeyAdd(journeyDate(d),n))}
+function nutOption(id,key,quantity){
+ const c=fitnessFoodCatalog[key];if(!c)return null;
+ return {id,label:tr(c.en,c.fa),quantity,unit:c.unit,photoKey:key,nutrients:Object.fromEntries(Object.entries(c.nutrients).map(([k,v])=>[k,Math.round(v*quantity/100*100)/100]))};
+}
+function nutSampleDay(index,period){
+ const slot=(id,a,q,b,r)=>({id,options:[nutOption(id+'-a',a,q),nutOption(id+'-b',b,r)]});
+ const meal=(id,en,fa,slots)=>({id,label:tr(en,fa),slots});
+ const swap=(index+period)%2;
+ return {id:'weekly-demo-'+period+'-'+index,meals:[
+ meal('breakfast','Breakfast','صبحانه',[slot('b1','egg',100,'yogurt',180),slot('b2','bread',60,'potato',150)]),
+ meal('snack1','Morning snack','میان‌وعده اول',[slot('s1',swap?'banana':'apple',150,swap?'apple':'banana',120)]),
+ meal('lunch','Lunch','ناهار',[slot('l1','chicken',150,'egg',150),slot('l2',swap?'brown-rice':'white-rice',160,swap?'white-rice':'brown-rice',160)]),
+ meal('snack2','Afternoon snack','میان‌وعده دوم',[slot('s2','yogurt',170,'milk',220),slot('s3','almonds',25,'bread',35)]),
+ meal('dinner','Dinner','شام',[slot('d1','chicken',120,'egg',100),slot('d2','potato',180,'brown-rice',150)]),
+ meal('last','Evening snack','میان‌وعده پایانی',[slot('e1','milk',200,'yogurt',170)])]};
+}
+function nutSamplePeriods(){
+ const now=todayISO(),start=db.nutritionPreviewStart||nutShift(now,-nutDayIndex(now));
+ return [0,1].map(i=>({id:'demo-period-'+i,start:nutShift(start,i*42),end:nutShift(start,(i+1)*42-1),week:nutDays.map((_,j)=>nutSampleDay(j,i)),sample:true}));
+}
+function nutPeriods(preview=true){
+ const rows=nutritionEntitled()?db.nutritionProgram?.periods:null;
+ if(Array.isArray(rows)&&rows.length)return rows.filter(p=>journeyDate(p.start)&&journeyDate(p.end)&&p.end>=p.start&&Array.isArray(p.week)&&p.week.length===7).sort((a,b)=>a.start.localeCompare(b.start));
+ return preview&&nutritionPreview()?nutSamplePeriods():[];
+}
+function nutNormalize(raw,id,sample=false){
+ if(!raw||!Array.isArray(raw.meals))return null;
+ const ids=new Set(),slotsSeen=new Set();const meals=raw.meals.slice(0,16).flatMap((m,i)=>{
+ if(typeof m?.label!=='string')return [];
+ const source=Array.isArray(m.slots)?m.slots:Array.isArray(m.foods)?m.foods.map(f=>({id:f.id,options:[f]})):[];
+ const slots=source.slice(0,40).flatMap((s,j)=>{
+  let sid=String(s.id||'slot-'+i+'-'+j);if(slotsSeen.has(sid))return [];
+  const options=(Array.isArray(s.options)?s.options:[]).slice(0,2).flatMap(f=>{
+   if(f?.catalogKey&&fitnessFoodCatalog[f.catalogKey]&&Number.isFinite(f.quantity)&&f.quantity>0)f=nutOption(f.id,f.catalogKey,f.quantity);
+   if(typeof f?.id!=='string'||ids.has(f.id)||!f.label||!Number.isFinite(f.quantity)||f.quantity<=0||!['g','ml','portion','piece'].includes(f.unit))return [];
+   ids.add(f.id);let nutrients={};for(const [k] of nutritionCore){let v=f.nutrients?.[k];if(Number.isFinite(v)&&v>=0)nutrients[k]=v;}
+   return [{id:f.id,label:String(f.label).slice(0,120),quantity:f.quantity,unit:f.unit,photoKey:fitnessFoodCatalog[f.photoKey]?f.photoKey:null,nutrients}];
+  });if(!options.length)return [];slotsSeen.add(sid);return [{id:sid,options}];
+ });return slots.length?[{id:String(m.id||i),label:m.label,slots}]:[];
+ });return meals.length?{id:String(id||raw.id),sample,meals}:null;
 }
 function nutritionPlanFor(date,preview=true){
  if(!journeyDate(date))return null;
- const old=db.daily[date]?.nutritionLog;const raw=nutritionEntitled()?(db.nutritionProgram?.days?.[date]||(Array.isArray(old?.mealSnapshot)?{id:old.planId,meals:old.mealSnapshot}:null)):null;
- if(!raw){return preview&&nutritionPreview()?nutritionSample():null}
- if(!Array.isArray(raw.meals))return null;
- const seen=new Set(),meals=raw.meals.slice(0,16).flatMap((m,i)=>{
-  if(typeof m?.label!=='string'||!Array.isArray(m.foods))return [];
-  const foods=m.foods.slice(0,40).flatMap((food,j)=>{
-   const id=typeof food?.id==='string'&&food.id.length<=120?food.id:null;
-   if(!id||seen.has(id)||typeof food.label!=='string'||!food.label.trim()||!Number.isFinite(food.quantity)||food.quantity<=0||!['g','ml','portion','piece'].includes(food.unit))return [];
-   seen.add(id);const values={};for(const [k] of nutritionCore){const n=food.nutrients?.[k];if(typeof n==='number'&&Number.isFinite(n)&&n>=0)values[k]=n;}
-   return [{id,label:food.label.trim().slice(0,120),quantity:food.quantity,unit:food.unit,nutrients:values}];
-  });return foods.length?[{id:String(m.id||i),label:m.label.trim().slice(0,80),foods}]:[];
- });
- return meals.length?{id:String(raw.id||db.nutritionProgram.id||date),sample:false,meals}:null;
+ const old=db.daily[date]?.nutritionLog,raw=nutritionEntitled()?(db.nutritionProgram?.days?.[date]||(Array.isArray(old?.mealSnapshot)?{id:old.planId,meals:old.mealSnapshot}:null)):null;
+ if(raw)return nutNormalize(raw,raw.id||date);
+ const period=nutPeriods(preview).filter(p=>p.start<=date&&p.end>=date).at(-1);
+ const day=period?.week[nutDayIndex(date)];
+ return day?nutNormalize(day,period.id+'-'+nutDayIndex(date),!!period.sample):null;
 }
 function nutritionAssigned(date=todayISO()){return nutritionPlanFor(date,false)}
-function nutritionItems(plan){return plan?.meals?.flatMap(m=>m.foods)||[]}
+function nutritionSlots(plan){return plan?.meals?.flatMap(m=>m.slots)||[]}
+function nutritionItems(plan){return nutritionSlots(plan).flatMap(s=>s.options)}
 function nutritionTotals(plan,checked){
- const all=nutritionItems(plan),ids=new Set(checked||[]),selected=all.filter(x=>ids.has(x.id)),values={},planned={};
+ const ids=new Set(checked||[]),slots=nutritionSlots(plan),selected=slots.map(s=>s.options.find(o=>ids.has(o.id))).filter(Boolean),all=slots.map(s=>s.options.find(o=>ids.has(o.id))||s.options[0]),values={},planned={};
  for(const [k] of nutritionCore){
-  // Missing data never becomes zero for a consumed or planned food.
-  const sum=rows=>rows.every(x=>Object.hasOwn(x.nutrients,k))?Math.round(rows.reduce((n,x)=>n+x.nutrients[k],0)*10)/10:null;
-  if(all.some(x=>Object.hasOwn(x.nutrients,k))){planned[k]=sum(all);values[k]=sum(selected);}
+ const sum=rows=>rows.every(x=>Object.hasOwn(x.nutrients,k))?Math.round(rows.reduce((n,x)=>n+x.nutrients[k],0)*10)/10:null;
+ if(all.some(x=>Object.hasOwn(x.nutrients,k))){planned[k]=sum(all);values[k]=sum(selected);}
  }
- return {count:selected.length,total:all.length,adherence:all.length?Math.round(selected.length/all.length*100):null,values,planned};
+ return {count:selected.length,total:slots.length,adherence:slots.length?Math.round(selected.length/slots.length*100):null,values,planned,selected};
 }
-function nutritionSaved(plan,date){
- return plan.sample?db.nutritionPreviewDaily?.[date]:db.daily[date]?.nutritionLog;
-}
-function nutritionChecked(plan,date){
- const saved=nutritionSaved(plan,date);return saved?.planId===plan.id&&Array.isArray(saved.checked)?saved.checked.filter(id=>nutritionItems(plan).some(x=>x.id===id)):[];
-}
+function nutritionSaved(plan,date){return plan.sample?db.nutritionPreviewDaily?.[date]:db.daily[date]?.nutritionLog}
+function nutritionChecked(plan,date){const s=nutritionSaved(plan,date);return s?.planId===plan.id&&Array.isArray(s.checked)?nutritionTotals(plan,s.checked).selected.map(o=>o.id):[]}
 function nutritionSummary(plan,checked,hasSaved=true){
- const t=tr,stats=nutritionTotals(plan,checked),fmt=(v,u)=>v===null||v===undefined?'—':trackFormat(v)+' '+t(u,u==='g'?'گرم':u==='mg'?'میلی‌گرم':'کیلوکالری');
- return '<div class="nutrition-summary"><div class="nutrition-adherence"><strong>'+(hasSaved?trackFormat(stats.adherence??0)+'%':'—')+'</strong><span>'+t('Planned items logged','اقلام برنامه ثبت‌شده')+' · '+(hasSaved?trackFormat(stats.count)+' / '+trackFormat(stats.total):t('Not recorded yet','هنوز ثبت نشده'))+'</span></div><div class="nutrition-macro-grid">'+nutritionCore.filter(([k])=>Object.hasOwn(stats.planned,k)).map(([k,en,fa,u])=>'<div><small>'+t(en,fa)+'</small><strong>'+fmt(hasSaved?stats.values[k]:null,u)+'</strong><span>'+t('Plan','برنامه')+': '+fmt(stats.planned[k],u)+'</span></div>').join('')+'</div></div>';
+ const t=tr,s=nutritionTotals(plan,checked),fmt=(v,u)=>v==null?'—':trackFormat(v)+' '+t(u,u==='g'?'گرم':u==='mg'?'میلی‌گرم':'کیلوکالری');
+ return '<div class="nutrition-summary"><div class="nutrition-adherence"><strong>'+(hasSaved?trackFormat(s.adherence??0)+'%':'—')+'</strong><span>'+t('Meal items recorded','اقلام برنامه ثبت‌شده')+' · '+(hasSaved?trackFormat(s.count)+' / '+trackFormat(s.total):t('Not recorded yet','هنوز ثبت نشده'))+'</span></div><div class="nutrition-macro-grid">'+nutritionCore.filter(([k])=>Object.hasOwn(s.planned,k)).map(([k,en,fa,u])=>'<div><small>'+t(en,fa)+'</small><strong>'+fmt(hasSaved?s.values[k]:null,u)+'</strong><span>'+t('Plan','برنامه')+': '+fmt(s.planned[k],u)+'</span></div>').join('')+'</div></div>';
 }
-function nutritionPageContent(date=todayISO()){
- const t=tr,plan=nutritionPlanFor(date),paid=nutritionEntitled();
- return '<section class="tracking nutrition-record" dir="'+t('ltr','rtl')+'"><h2>'+t('Daily nutrition','تغذیه روزانه')+'</h2><small>'+trackDateLabel(date)+'</small>'+
- (!plan?'<article class="track-card"><h3>'+(paid?t('Your meal plan is not assigned yet','برنامهٔ غذایی هنوز تعیین نشده'):t('Nutrition plan subscription','اشتراک برنامهٔ تغذیه'))+'</h3><p>'+(paid?t('Your daily meals will appear here after the program is assigned.','پس از تعیین برنامه، وعده‌های هر روز اینجا نمایش داده می‌شود.'):t('Daily meal tracking is available with the nutrition plan.','ثبت وعده‌های غذایی مخصوص دارندگان برنامهٔ تغذیه است.'))+'</p></article>':
- (plan.sample?'<div class="nutrition-demo">'+t('Software test only — fictional nutrient values; not a meal recommendation.','فقط نمونهٔ آزمایشی نرم‌افزار؛ اعداد فرضی‌اند و توصیهٔ غذایی نیستند.')+'</div>':'')+nutritionSummary(plan,nutritionChecked(plan,date),!!nutritionSaved(plan,date))+'<div class="check-actions"><button class="primary" type="button" onclick="openCheckin(todayISO(),\'nutrition\')">'+t('Open today’s meals','ثبت وعده‌های امروز')+'</button></div>')+'</section>';
+function nutPhoto(o){const m=fitnessFoodPhotos[o.photoKey];return m?'<img loading="lazy" src="'+esc(m.path)+'" alt="'+esc(o.label)+'">':'<span class="nut-no-photo" aria-hidden="true">·</span>'}
+function nutQuantity(o){return trackFormat(o.quantity)+' '+tr(o.unit,o.unit==='g'?'گرم':o.unit==='ml'?'میلی‌لیتر':o.unit==='piece'?'عدد':'وعده')}
+function nutMeals(plan,logging=false,checked=[]){
+ let ids=new Set(checked);
+ return plan.meals.map((m,i)=>'<article class="nut-meal-card"><div class="nut-meal-title"><small>'+trackFormat(i+1).padStart(2,'0')+'</small><b>'+esc(m.label)+'</b></div>'+m.slots.map(s=>'<div class="nut-slot" data-slot="'+esc(s.id)+'">'+s.options.map((o,j)=>(j?'<span class="nut-or">'+tr('OR','یا')+'</span>':'')+'<'+(logging?'label':'div')+' class="nut-option">'+nutPhoto(o)+'<span class="nut-info"><b>'+esc(o.label)+'</b><span>'+nutQuantity(o)+'</span><small>'+(Number.isFinite(o.nutrients.protein)?trackFormat(o.nutrients.protein)+' '+tr('g protein','گرم پروتئین'):'')+'</small></span>'+(logging?'<input type="checkbox" aria-label="'+esc(o.label)+'" data-food-id="'+esc(o.id)+'" '+(ids.has(o.id)?'checked':'')+' onchange="nutritionToggle(this)">':'')+'</'+(logging?'label':'div')+'>').join('')+'</div>').join('')+'</article>').join('');
+}
+function nutPreferences(){
+ const t=tr,preview=nutritionPreview()&&!nutritionEntitled(),p=(preview?db.nutritionPreviewPreferences:db.profile.nutritionPreferences)||{};
+ return '<details class="track-card nut-preferences"><summary>'+t('Food preferences','ذائقه و ترجیحات غذایی')+'</summary><form onsubmit="event.preventDefault();nutSavePreferences(this)"><div class="nut-cuisines">'+nutCuisines.map(([k,en,fa])=>'<label><input type="checkbox" name="cuisine" value="'+k+'" '+((p.cuisines||[]).includes(k)?'checked':'')+'><span>'+t(en,fa)+'</span></label>').join('')+'</div><label>'+t('Allergies and foods to avoid','حساسیت‌ها و خوراکی‌های غیرمجاز')+'<textarea name="avoid" rows="2" maxlength="300">'+esc(p.avoid||'')+'</textarea></label><label>'+t('Foods you dislike','غذاهایی که نمی‌پسندید')+'<textarea name="dislike" rows="2" maxlength="300">'+esc(p.dislike||'')+'</textarea></label><button class="primary" type="submit">'+t('Save preferences','ذخیرهٔ ذائقه')+'</button><small id="nut-pref-saved" role="status"></small></form></details>';
+}
+function nutSavePreferences(form){const p={cuisines:[...form.querySelectorAll('[name=cuisine]:checked')].map(x=>x.value),avoid:form.elements.avoid.value.trim(),dislike:form.elements.dislike.value.trim()};if(nutritionPreview()&&!nutritionEntitled())db.nutritionPreviewPreferences=p;else if(nutritionEntitled())db.profile.nutritionPreferences=p;else return;if(save())document.getElementById('nut-pref-saved').textContent=tr('Saved','ذخیره شد')}
+function nutSelectDay(i){nutWeekDay=i;const el=document.getElementById('nut-week-content');if(el)el.innerHTML=nutWeekContent(todayISO())}
+function nutSelectPeriod(i){nutPeriodId=i;nutWeekDay=null;const el=document.getElementById('nut-week-content');if(el)el.innerHTML=nutWeekContent(todayISO())}
+function nutWeekContent(d){
+ const t=tr,periods=nutPeriods(),active=periods.filter(p=>p.start<=d&&p.end>=d).at(-1),p=periods.find(p=>p.id===nutPeriodId)||active||periods[0];
+ if(!p){const plan=nutritionPlanFor(d);return plan?nutMeals(plan):'<article class="track-card">'+t('Your meal plan is not assigned yet','برنامهٔ غذایی هنوز تعیین نشده')+'</article>'}
+ const day=nutWeekDay??nutDayIndex(d),raw=p.week[day],plan=nutNormalize(raw,p.id+'-'+day,!!p.sample);
+ const days=Math.round((journeyDate(p.end)-journeyDate(p.start))/86400000)+1;
+ return '<div class="nut-period"><div><small>'+t('Program period','دورهٔ برنامه')+'</small><b>'+trackDateLabel(p.start)+' – '+trackDateLabel(p.end)+'</b></div><span>'+trackFormat(days%7?days:days/7)+' '+(days%7?t('days','روز'):t('weeks','هفته'))+'</span></div>'+(periods.length>1?'<div class="nut-period-select">'+periods.map((x,i)=>'<button type="button" class="'+(x===p?'active':'')+'" onclick="nutSelectPeriod('+JSON.stringify(x.id).replaceAll('"','&quot;')+')">'+t('Period','دوره')+' '+trackFormat(i+1)+'</button>').join('')+'</div>':'')+'<div class="nut-week-tabs">'+nutDays.map(([en,fa],i)=>'<button type="button" aria-pressed="'+(i===day)+'" class="'+(i===day?'active':'')+'" onclick="nutSelectDay('+i+')">'+t(en,fa)+'</button>').join('')+'</div><h3 class="nut-day-heading">'+t(...nutDays[day])+' <small>'+t('Meals','وعده‌های غذایی')+'</small></h3>'+(plan?nutMeals(plan):'<article class="track-card">'+(raw?.free?t('Flexible day','روز آزاد'):t('No meals assigned','وعده‌ای تعیین نشده'))+'</article>');
+}
+function nutCredits(){return '<small class="nut-source"><a href="assets/food-v1/NOTICE.html" target="_blank" rel="noopener">'+tr('Food composition and photo sources','منابع ترکیبات غذایی و تصاویر')+'</a></small>'}
+function nutritionPageContent(d=todayISO()){
+ const t=tr,allowed=nutritionEntitled()||nutritionPreview(),plan=nutritionPlanFor(d);
+ return '<section class="tracking nutrition-record nut-page" dir="'+t('ltr','rtl')+'"><div class="nut-heading"><h2>'+t('Daily nutrition','تغذیه روزانه')+'</h2>'+(allowed?'<button class="primary" type="button" onclick="openCheckin(todayISO(),\'nutrition\')">'+t('Daily record','ثبت روزانه')+'</button>':'')+'</div>'+(!allowed?'<article class="track-card">'+t('You do not have a nutrition plan.','شما برنامه تغذیه ندارید.')+'</article>':nutPreferences()+(plan&&nutritionSaved(plan,d)?nutritionSummary(plan,nutritionChecked(plan,d),true):'')+'<div id="nut-week-content">'+nutWeekContent(d)+'</div>'+nutCredits())+'</section>';
 }
 function nutritionCheckinPage(date){
- const t=tr,plan=nutritionPlanFor(date);
- if(!plan){app.innerHTML='<section class="tracking"><div class="track-top"><h2>'+t('Daily nutrition','تغذیه روزانه')+'</h2><button type="button" onclick="fitnessReturn(\'Nutrition\')">'+t('Back','بازگشت')+'</button></div><article class="track-card">'+t('No nutrition plan is assigned for this date.','برای این تاریخ برنامهٔ تغذیه‌ای تعیین نشده.')+'</article>'+routineCheckDateInput(date)+'</section>';return;}
- const selected=new Set(nutritionChecked(plan,date));
- app.innerHTML='<section class="tracking nutrition-record" dir="'+t('ltr','rtl')+'"><div class="track-top"><div><h2>'+t('Daily meal plan','وعده‌های غذایی روزانه')+'</h2><small>'+trackDateLabel(date)+'</small></div>'+routineCheckDateInput(date)+'</div>'+
- (plan.sample?'<div class="nutrition-demo">'+t('Test example only; this is not your diet program.','نمونهٔ تست؛ برنامهٔ غذایی اختصاصی شما نیست.')+'</div>':'')+
- '<p class="nutrition-instruction">'+t('Tick each food if you consumed the specified portion. Totals are calculated automatically.','کنار خوراکی‌ای که به مقدار تعیین‌شده مصرف کردی تیک بزن. جمع مواد غذایی خودکار محاسبه می‌شود.')+'</p><div id="nutrition-live">'+nutritionSummary(plan,[...selected],!!nutritionSaved(plan,date))+'</div><form id="nutrition-form" onsubmit="event.preventDefault();nutritionSave(this,checkDate)">'+
- plan.meals.map((m,i)=>'<details class="track-card nutrition-meal" '+(i===0?'open':'')+'><summary><b>'+esc(m.label)+'</b><small>'+trackFormat(m.foods.filter(x=>selected.has(x.id)).length)+' / '+trackFormat(m.foods.length)+'</small></summary>'+m.foods.map(x=>'<label class="nutrition-food"><input type="checkbox" data-food-id="'+esc(x.id)+'" '+(selected.has(x.id)?'checked':'')+' onchange="nutritionLive(this.form)"><span><b>'+esc(x.label)+'</b><small>'+trackFormat(x.quantity)+' '+t(x.unit,x.unit==='g'?'گرم':x.unit==='ml'?'میلی‌لیتر':x.unit==='piece'?'عدد':'وعده')+'</small></span></label>').join('')+'</details>').join('')+
- '<div class="check-actions"><button type="submit" class="primary">'+t('Save meals','ذخیرهٔ وعده‌ها')+'</button><button type="button" onclick="fitnessReturn(\'Nutrition\')">'+t('Back','بازگشت')+'</button></div></form></section>';
+ const t=tr,plan=nutritionPlanFor(date),base='<section class="tracking nutrition-record nut-page" dir="'+t('ltr','rtl')+'"><div class="track-top"><div><h2>'+t('Daily nutrition record','ثبت روزانهٔ تغذیه')+'</h2><small>'+trackDateLabel(date)+'</small></div>'+routineCheckDateInput(date)+'</div>';
+ if(!plan){app.innerHTML=base+'<article class="track-card">'+t('No nutrition plan for this date','برای این تاریخ برنامهٔ تغذیه‌ای تعیین نشده')+'</article><button type="button" onclick="fitnessReturn(\'Nutrition\')">'+t('Back','بازگشت')+'</button></section>';return;}
+ const checked=nutritionChecked(plan,date);
+ app.innerHTML=base+'<div id="nutrition-live">'+nutritionSummary(plan,checked,!!nutritionSaved(plan,date))+'</div><form id="nutrition-form" onsubmit="event.preventDefault();nutritionSave(this,checkDate)">'+nutMeals(plan,true,checked)+'<div class="check-actions"><button class="primary" type="submit">'+t('Save meals','ذخیره ثبت روزانه')+'</button><button type="button" onclick="fitnessReturn(\'Nutrition\')">'+t('Back','بازگشت')+'</button></div></form>'+nutCredits()+'</section>';
 }
-function nutritionLive(form){const plan=nutritionPlanFor(checkDate);if(!plan)return;const ids=[...form.querySelectorAll('[data-food-id]:checked')].map(x=>x.dataset.foodId),out=document.getElementById('nutrition-live');if(out)out.innerHTML=nutritionSummary(plan,ids,true);
- for(const m of form.querySelectorAll('.nutrition-meal')){const v=m.querySelector('summary small');if(v)v.textContent=trackFormat(m.querySelectorAll('[data-food-id]:checked').length)+' / '+trackFormat(m.querySelectorAll('[data-food-id]').length);}}
+function nutritionToggle(el){if(el.checked)for(const x of el.closest('.nut-slot').querySelectorAll('input[type=checkbox]'))if(x!==el)x.checked=false;nutritionLive(el.form)}
+function nutritionLive(form){const plan=nutritionPlanFor(checkDate),out=document.getElementById('nutrition-live');if(plan&&out)out.innerHTML=nutritionSummary(plan,[...form.querySelectorAll('[data-food-id]:checked')].map(x=>x.dataset.foodId),true)}
 function nutritionSave(form,date){
  const plan=nutritionPlanFor(date);if(!plan||!checkValidDate(date)||!form.reportValidity())return;
- const checked=[...form.querySelectorAll('[data-food-id]:checked')].map(x=>x.dataset.foodId).filter(id=>nutritionItems(plan).some(x=>x.id===id)),stats=nutritionTotals(plan,checked);
- const record={planId:plan.id,checked,adherence:stats.adherence,consumed:stats.values,planned:stats.planned,mealSnapshot:plan.meals,loggedAt:new Date().toISOString()};
- if(plan.sample){db.nutritionPreviewDaily={...(db.nutritionPreviewDaily||{}),[date]:record};}
- else{const row={...(db.daily[date]||{})};row.nutritionLog=record;db.daily[date]=row;}
+ const stats=nutritionTotals(plan,[...form.querySelectorAll('[data-food-id]:checked')].map(x=>x.dataset.foodId)),record={planId:plan.id,checked:stats.selected.map(x=>x.id),adherence:stats.adherence,consumed:stats.values,planned:stats.planned,mealSnapshot:plan.meals,loggedAt:new Date().toISOString()};
+ if(plan.sample){db.nutritionPreviewStart=db.nutritionPreviewStart||nutShift(todayISO(),-nutDayIndex(todayISO()));db.nutritionPreviewDaily={...(db.nutritionPreviewDaily||{}),[date]:record};}
+ else{const row=db.daily[date]||{};db.daily[date]={...row,nutritionLog:record};}
  if(save())fitnessReturn('Nutrition');
 }
+
 function checkMealPlan(){return nutritionAssigned()?.meals?.map(m=>m.label)||[];}
 function checkMeals(date){return nutritionPlanFor(date)?.meals?.map(m=>({label:m.label,value:null}))||[]}
 function checkMealAverage(row){const n=row?.nutritionLog?.adherence;return Number.isFinite(n)&&n>=0&&n<=100?n:null}
@@ -116,6 +153,7 @@ function checkAdjust(el){
  const row=el.closest('.check-meal'),range=row.querySelector('input[type=range]'),toggle=row.querySelector('input[type=checkbox]');
  range.disabled=!toggle.checked;row.querySelector('output').textContent=toggle.checked?trackFormat(Number(range.value))+'%':'—';
 }
+function nutPendingPostWorkout(d){const t=tr,row=db.daily[d]||{},links=[];if(dashNum(row.water)===null)links.push([t('Daily water','آب روزانه'),"openWaterLog(checkDate)"]);if(nutritionAssigned(d)&&!row.nutritionLog)links.push([t('Daily nutrition','تغذیه روزانه'),"openCheckin(checkDate,'nutrition')"]);if(goalMeasurementsNeeded(d))links.push([t('Measurements & sizes','اندازه‌ها و سایزها'),"openGoalCheckin(checkDate)"]);if(goalValues().includes('Mobility')&&d>=mobilityDue(d)&&!mobilityDates(d).includes(d))links.push([t('Mobility review','ارزیابی انعطاف'),"openGoalCheckin(checkDate)"]);return links.length?'<article class="track-card"><h3>'+t('Pending entries','ثبت‌های باقی‌مانده')+'</h3><small>'+t('For better progress assessment, complete the required records at their scheduled times.','برای نتیجه‌گیری بهتر، ثبت این موارد در موعد مشخص الزامی است.')+'</small><div class="check-actions">'+links.map(([label,action])=>'<button type="button" onclick="'+action+'">'+label+'</button>').join('')+'</div></article>':'';}
 function checkinPage(){
  if(!checkValidDate(checkDate))checkDate=checkPending()[0]||todayISO();
  const mode=routineModes.includes(routineMode)?routineMode:'workout',d=checkDate,row=db.daily[d]||{},t=tr,meals=checkMeals(d);if(mode==='water'){openWaterLog(d);return}if(mode==='nutrition'){nutritionCheckinPage(d);return}
@@ -127,7 +165,7 @@ function checkinPage(){
  const total='';
  const shared=mode==='goals'?goalCommonFields(row,d):'';
  const sleep=recovery?'<article class="track-card"><h3>'+t('Sleep and rest','خواب و استراحت')+'</h3><small>'+t('Record last night’s sleep and today’s rest separately.','خواب دیشب و استراحت امروز رو جدا ثبت کن.')+'</small><div class="track-fields">'+checkNumeric('sleep','Hours slept','مدت خواب دیشب',t('hours','ساعت'),'.25',24,row)+routineQualityField('sleepQuality','Sleep quality','کیفیت خواب',row)+checkNumeric('restHours','Time spent resting','مدت استراحت امروز',t('hours','ساعت'),'.25',24,row)+routineQualityField('restQuality','Rest quality','کیفیت استراحت',row)+'</div></article>':'';
- app.innerHTML='<section class="tracking checkin" dir="'+dir+'"><div class="track-top"><div><small>'+trackDateLabel(d)+'</small><h2>'+title+'</h2><small>'+(mode==='goals'?'':logged&&workout?t('Workout saved. All fields are optional.','جلسه ثبت شد. همهٔ فیلدها اختیاری‌ان.'):t('Fill only what you know.','فقط چیزهایی رو که می‌دونی پر کن.'))+'</small></div>'+routineCheckDateInput(d)+'</div>'+'<form onsubmit="event.preventDefault();checkSubmit(this)">'+workoutWater+shared+total+(nutrition?'<article class="track-card"><h3>'+t('Meal plan adherence','رعایت برنامهٔ غذایی')+'</h3>'+mealFields+'</article>':'')+sleep+'<div class="check-actions"><button type="submit" class="primary">'+t('Save check-in','ذخیرهٔ ثبت')+'</button><button type="button" onclick="fitnessReturn(routineMode===\'workout\'?\'Workout\':\'Dashboard\')">'+t('Later','بعداً')+'</button></div></form>'+(workout?routineMeasurePrompt():'')+'</section>';
+ app.innerHTML='<section class="tracking checkin" dir="'+dir+'"><div class="track-top"><div><small>'+trackDateLabel(d)+'</small><h2>'+title+'</h2><small>'+(mode==='goals'?'':logged&&workout?t('Workout saved. All fields are optional.','جلسه ثبت شد. همهٔ فیلدها اختیاری‌ان.'):t('Fill only what you know.','فقط چیزهایی رو که می‌دونی پر کن.'))+'</small></div>'+routineCheckDateInput(d)+'</div>'+'<form onsubmit="event.preventDefault();checkSubmit(this)">'+(workout?nutPendingPostWorkout(d):'')+workoutWater+shared+total+(nutrition?'<article class="track-card"><h3>'+t('Meal plan adherence','رعایت برنامهٔ غذایی')+'</h3>'+mealFields+'</article>':'')+sleep+'<div class="check-actions"><button type="submit" class="primary">'+t('Save check-in','ذخیرهٔ ثبت')+'</button><button type="button" onclick="fitnessReturn(routineMode===\'workout\'?\'Workout\':\'Dashboard\')">'+t('Later','بعداً')+'</button></div></form>'+(workout?routineMeasurePrompt():'')+'</section>';
 }
 function checkSubmit(form){
  if(!form.reportValidity()||!checkValidDate(checkDate))return;
