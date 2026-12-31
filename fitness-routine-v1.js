@@ -33,7 +33,7 @@ function routineReminders(){
   if(goalValues().includes('Mobility')&&now>=mobilityDue(now)&&!mobilityDates(now).includes(now))items.push([t('Weekly mobility review','ارزیابی هفتگی انعطاف'),trackDateLabel(mobilityDue(now)),"openGoalCheckin(todayISO())"]);
   if(new Date().getHours()>=18){
    if(dashNum(day.water)===null)items.push([t('Daily water','مصرف آب روزانه'),t('Full-day number in glasses.','مجموع آب امروز به لیوان.'),"openWaterLog(todayISO())"]);
-   if(checkMealPlan().length&&!Array.isArray(day.mealCheck))items.push([t('Meal plan adherence','رعایت برنامهٔ غذایی'),t('Log the meals you can report.','فقط وعده‌هایی رو که یادت هست ثبت کن.'),"openCheckin(todayISO(),'nutrition')"]);
+   if(nutritionAssigned(now)&&!day.nutritionLog)items.push([t('Meal plan adherence','رعایت برنامهٔ غذایی'),t('Tick the foods consumed from your assigned plan.','خوراکی‌های مصرف‌شده را از وعده‌های برنامه تیک بزن.'),"openCheckin(todayISO(),'nutrition')"]);
    if(['sleep','sleepQuality','restHours','restQuality'].every(k=>dashNum(day[k])===null))items.push([t('Sleep and rest','خواب و استراحت'),t('Optional daily recovery check-in.','ثبت اختیاری ریکاوری امروز.'),"openCheckin(todayISO(),'recovery')"]);
   }
  }

@@ -1,6 +1,6 @@
 /* Report measured change, self-assessment, and practice as different things. */
 const goalMobilityLevels=[[1,'Very hard','خیلی سخت'],[2,'Hard','سخت'],[3,'Moderate','متوسط'],[4,'Easy','آسان']];
-const goalVisibleOrder=['General fitness','Mobility','Fat loss','Muscle gain'];
+const goalVisibleOrder=['General fitness','Mobility','Fat loss','Muscle gain','Strength','Weight loss','Weight gain'];
 function goalPercent(n){return n===null?'—':trackFormat(n)+(db.language==='fa'?'٪':'%')}
 function goalScoreColour(n){return n===null?'#9ab8b0':n<30?'#ff797b':n<50?'#d6a9ff':n<70?'#72d2ff':'#b6ef59'}
 function goalRing(n,label){
@@ -100,7 +100,7 @@ function goalEventText(){
  return trackDateLabel(p.event)+' · '+trackFormat(days)+' '+t('days left','روز مانده')+(months?'<small>'+parts.join(' · ')+'</small>':'');
 }
 
-const goalColors=['#b6ef59','#8cdbff','#ff9d79','#d4b0ff'];
+const goalColors=['#b6ef59','#8cdbff','#ff9d79','#d4b0ff','#76e0bc','#f6cf75','#ef98bc'];
 function goalValid(n){return Number.isFinite(n)?Math.round(Math.max(0,Math.min(100,n))):null}
 function goalWeek(d){const x=journeyDate(d);return roadmapISO(journeyAdd(x,-((x.getUTCDay()+6)%7)))}
 function goalDone(first,last){return new Set(db.logs.filter(x=>wpSessionPerformed(x)&&x.date>=first&&x.date<=last).map(x=>x.date)).size}
@@ -113,11 +113,22 @@ function goalBodyChange(k,d,direction){
  const rows=trackEntries(k).filter(([date])=>date<=d).slice().reverse(),base=rows[0]?.[1],last=rows.at(-1)?.[1];
  return rows.length>1&&base>0&&Number.isFinite(last)?Math.round(direction*(last-base)/base*1000)/10:null;
 }
+function goalStrengthChange(date=todayISO()){
+ const byKey=new Map();
+ for(const log of db.logs.filter(l=>journeyDate(l.date)&&l.date<=date&&wpSessionPerformed(l)).slice().sort((a,b)=>a.date.localeCompare(b.date)))for(const x of log.sets||[]){
+  if(x.skipped||x.repsSource==='prescribed'||!Number.isFinite(x.weight)||x.weight<=0||!Number.isFinite(Number(x.reps))||Number(x.reps)<=0||typeof x.exercise!=='string')continue;
+  const key=x.exercise+'|'+Number(x.reps),days=byKey.get(key)||new Map();days.set(log.date,Math.max(days.get(log.date)||0,x.weight));byKey.set(key,days);
+ }
+ const changes=[...byKey.values()].filter(m=>m.size>=2).map(m=>{const v=[...m.values()];return 100*(v.at(-1)-v[0])/v[0];}).sort((a,b)=>a-b);
+ if(!changes.length)return null;return Math.round((changes.length%2?changes[(changes.length-1)/2]:(changes[changes.length/2-1]+changes[changes.length/2])/2)*10)/10;
+}
 function goalReportValue(g,d=todayISO()){
  const p=db.profile,t=tr,first=goalWeek(d),per=dashNum(p.daysPerWeek)||selectedDays().length;
  if(g==='General fitness')return [per>0?goalValid(goalDone(first,d)/per*100):null,t('Weekly training schedule','اجرای برنامهٔ هفتگی')];
  if(g==='Muscle gain'){const target=dashNum(p.goalArmTarget);return target>0?[goalMeasured('arm',target,d),t('Arm measurement toward target','دور بازو نسبت به هدف')]:[goalBodyChange('arm',d,1),t('Arm measurement change from baseline','تغییر دور بازو نسبت به شروع')];}
  if(g==='Fat loss'){const target=dashNum(p.goalWaistTarget);return target>0?[goalMeasured('waist',target,d),t('Waist measurement toward target','دور کمر نسبت به هدف')]:[goalBodyChange('waist',d,-1),t('Waist reduction from baseline','کاهش دور کمر نسبت به شروع')];}
+ if(g==='Weight loss'||g==='Weight gain'){const direction=g==='Weight loss'?-1:1,raw=dashNum(p.goalWeight),current=trackEntries('weight').filter(([date])=>date<=d).at(-1)?.[1];let target=raw;if(raw>0&&p.goalWeightUnit&&p.goalWeightUnit!==trackUnit('weight'))target=trackUnit('weight')==='lb'?raw*2.20462262:raw/2.20462262;return target>0&&Number.isFinite(current)&&direction*(target-current)>0?[goalMeasured('weight',target,d),t('Weight toward target','وزن نسبت به هدف')]:[goalBodyChange('weight',d,direction),t('Weight change from baseline','تغییر وزن نسبت به شروع')];}
+ if(g==='Strength')return [goalStrengthChange(d),t('Change in comparable recorded weights','تغییر وزنهٔ ثبت‌شده در تکرار مشابه')];
  if(g==='Mobility'){const v=mobilityProgress(d);return [v.score,t('Estimated recorded movement range','دامنهٔ حرکتی ثبت‌شدهٔ تقریبی')+(v.change===null?'': ' · '+(v.change>=0?'+':'')+trackFormat(v.change)+' '+t('points from first test','واحد درصد از آزمون اول'))];}
  return [null,''];
 }
@@ -214,7 +225,7 @@ function mobilitySubmit(form,row,date){
 }
 function goalTargetSettings(){
  const t=tr,g=goalValues();
- return '<details class="track-card"><summary>'+t('Goal and nutrition targets','هدف‌های عددی و تغذیه')+'</summary><form onsubmit="event.preventDefault();goalSaveTargets(this)"><div class="track-fields">'+goalCommonTargetSpec.filter(([k])=>!k.startsWith('goal')||k==='goalArmTarget'&&g.includes('Muscle gain')||k==='goalWaistTarget'&&g.includes('Fat loss')).map(x=>goalCommonInput(x,db.profile,false,'target_')).join('')+'</div><button type="submit" class="primary">'+t('Save targets','ذخیرهٔ هدف‌ها')+'</button></form></details>';
+ return '<details class="track-card"><summary>'+t('Measurable targets','هدف‌های عددی')+'</summary><form onsubmit="event.preventDefault();goalSaveTargets(this)"><div class="track-fields">'+goalCommonTargetSpec.filter(([k])=>k==='goalArmTarget'&&g.includes('Muscle gain')||k==='goalWaistTarget'&&g.includes('Fat loss')).map(x=>goalCommonInput(x,db.profile,false,'target_')).join('')+'</div><button type="submit" class="primary">'+t('Save targets','ذخیرهٔ هدف‌ها')+'</button></form></details>';
 }
 function goalSaveTargets(form){if(!form.reportValidity())return;const y=window.scrollY;for(const [k] of goalCommonTargetSpec){const el=form.elements['target_'+k];if(el)db.profile[k]=dashNum(el.value)??'';}if(save()){roadmapProfileEdited();wizard();requestAnimationFrame(()=>window.scrollTo(0,y));}}
 function goalCommonFields(row,date){return goalBodyMeasurementFields(row,date)+mobilitySection(row,date);}
