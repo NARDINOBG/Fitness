@@ -104,7 +104,7 @@ function workoutPersonalRecords(){
  return '<aside class="workout-personal-records" dir="'+t('ltr','rtl')+'" style="margin:10px 0;padding:10px 12px;border:1px solid #42685a;border-radius:12px;background:#153932"><b style="display:block;color:#e0bd78;font-size:12px;margin-bottom:8px">'+t('Personal records','رکوردهای شخصی')+'</b><div style="display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;column-gap:20px;row-gap:7px;font-size:12px">'+record(t('Strength','قدرتی'),strength,'weight',t('kg','کیلوگرم'))+record(t('Endurance','استقامتی'),endurance,'actualHoldSeconds',t('sec','ثانیه'))+'</div></aside>';
 }
 function workoutWeekday(date){return new Intl.DateTimeFormat(db.language==='fa'?'fa-IR':'en-AU',{weekday:'long',timeZone:'UTC'}).format(journeyDate(date))}
-let workoutCarouselDate='',workoutCarouselToday='',workoutCarouselDrag=null,workoutCarouselSuppress=0;
+let workoutCarouselDate='',workoutCarouselToday='',workoutCarouselDrag=null,workoutCarouselSuppress=0,workoutCarouselAnimating=false,workoutDeckDelta=0;
 function workoutDateShift(d,n){return roadmapISO(journeyAdd(journeyDate(d),n))}
 function workoutCarouselBounds(now=today()){
  const base=journeyDate(db.trainingStart)?db.trainingStart:now,logged=db.logs.filter(l=>l&&!l.previewOnly&&journeyDate(l.date)&&l.date<=now).map(l=>l.date).sort(),assigned=Object.keys(db.trainingProgram?.days||{}).filter(d=>journeyDate(d)).sort();
@@ -116,34 +116,74 @@ function workoutCarouselSlot(date){
  return {date,saved,plan,rest,loc,today:date===now,past:date<now};
 }
 function workoutCarouselAfterReport(date){if(date!==today())return;const bounds=workoutCarouselBounds(),next=workoutDateShift(date,1);workoutCarouselToday=date;workoutCarouselDate=next<=bounds.end?next:date;}
-function workoutCarouselShift(step){
- const now=today(),bounds=workoutCarouselBounds(now),next=workoutDateShift(workoutCarouselDate||now,step);if(next<bounds.start||next>bounds.end)return;
- workoutCarouselDate=next;const y=window.scrollY;workoutCalendarPage();window.scrollTo(0,y);
+function workoutDeckGeometry(position,width){
+ const angle=position*52*Math.PI/180,radius=Math.max(80,width*.43),distance=Math.abs(position);
+ return {x:Math.sin(angle)*radius,z:(Math.cos(angle)-1)*radius,rot:-position*52,opacity:Math.max(0,1-distance*.45),zIndex:Math.round(100-distance*20)};
 }
+function workoutDeckPaint(delta,animate=false){
+ const deck=document.querySelector('.workout-deck');if(!deck)return;
+ workoutDeckDelta=delta;deck.classList.toggle('deck-animating',animate);
+ const width=deck.getBoundingClientRect().width||300;
+ for(const card of deck.querySelectorAll('[data-deck-step]')){
+  const pos=Number(card.dataset.deckStep)+delta,g=workoutDeckGeometry(pos,width),visible=Math.abs(pos)<1.92;
+  card.style.transform='translate3d(calc(-50% + '+g.x+'px),-50%,'+g.z+'px) rotateY('+g.rot+'deg)';
+  card.style.opacity=visible?String(g.opacity):'0';card.style.zIndex=String(g.zIndex);card.style.pointerEvents=visible&&!workoutCarouselAnimating&&!workoutCarouselDrag?.dragging?'auto':'none';
+  card.classList.toggle('deck-focused',Math.abs(pos)<.25);card.setAttribute('aria-hidden',visible?'false':'true');card.tabIndex=visible?0:-1;
+ }
+}
+function workoutCarouselAnimate(step){
+ if(workoutCarouselAnimating)return;
+ const now=today(),bounds=workoutCarouselBounds(now),next=workoutDateShift(workoutCarouselDate||now,step);
+ if(next<bounds.start||next>bounds.end)step=0;
+ const deck=document.querySelector('.workout-deck'),reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!deck||reduced){if(step){workoutCarouselDate=workoutDateShift(workoutCarouselDate||now,step);const y=window.scrollY;workoutCalendarPage();window.scrollTo(0,y)}else workoutDeckPaint(0,false);return}
+ workoutCarouselAnimating=true;workoutCarouselSuppress=Date.now()+360;workoutDeckPaint(-step,true);
+ setTimeout(()=>{workoutCarouselAnimating=false;workoutDeckDelta=0;if(page!=='Workout'||!document.querySelector('.workout-deck'))return;
+  if(step){workoutCarouselDate=workoutDateShift(workoutCarouselDate||now,step);const y=window.scrollY;workoutCalendarPage();window.scrollTo(0,y)}else workoutDeckPaint(0,false);
+ },320);
+}
+function workoutCarouselShift(step){if(![-1,1].includes(step))return;workoutCarouselAnimate(step)}
 function workoutCarouselChoose(date){
- if(Date.now()<workoutCarouselSuppress)return;const bounds=workoutCarouselBounds();if(date<bounds.start||date>bounds.end)return;
- if(date!==workoutCarouselDate){workoutCarouselDate=date;const y=window.scrollY;workoutCalendarPage();window.scrollTo(0,y);return}
+ if(Date.now()<workoutCarouselSuppress||workoutCarouselAnimating)return;const bounds=workoutCarouselBounds();if(date<bounds.start||date>bounds.end)return;
+ if(date!==workoutCarouselDate){workoutCarouselShift(date>workoutCarouselDate?1:-1);return}
  const s=workoutCarouselSlot(date);if(s.saved){workoutHistoryOpen(s.saved.i,true);return}
  if(s.rest||!s.plan?.plan?.length)return;
  if(s.today){if(session){workout();return}start(date);return}
  workoutHistoryPreviewOpen(date,s.plan.plan);
 }
-function workoutCarouselDown(e){workoutCarouselDrag={x:e.clientX,y:e.clientY,id:e.pointerId}}
-function workoutCarouselUp(e){const p=workoutCarouselDrag;workoutCarouselDrag=null;if(!p||p.id!==e.pointerId)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.2){workoutCarouselSuppress=Date.now()+350;workoutCarouselShift(dx>0?-1:1)}}
-function workoutCarouselCard(date,center,bounds){
+function workoutCarouselDown(e){
+ if(workoutCarouselAnimating||e.button>0)return;
+ workoutCarouselDrag={x:e.clientX,y:e.clientY,id:e.pointerId,at:Date.now(),dragging:false,delta:0};
+}
+function workoutCarouselMove(e){
+ const p=workoutCarouselDrag;if(!p||p.id!==e.pointerId||workoutCarouselAnimating)return;
+ const dx=e.clientX-p.x,dy=e.clientY-p.y;
+ if(!p.dragging){if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy)*1.2)return;p.dragging=true;try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}}
+ const bounds=workoutCarouselBounds(),width=e.currentTarget.getBoundingClientRect().width||300,stepWidth=Math.max(70,width*.34);
+ let delta=Math.max(-1,Math.min(1,dx/stepWidth));
+ if(delta>0&&workoutCarouselDate<=bounds.start||delta<0&&workoutCarouselDate>=bounds.end)delta*=.12;
+ p.delta=delta;workoutDeckPaint(delta,false);
+}
+function workoutCarouselUp(e){
+ const p=workoutCarouselDrag;workoutCarouselDrag=null;if(!p||p.id!==e.pointerId||!p.dragging)return;
+ workoutCarouselSuppress=Date.now()+400;try{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}catch{}
+ const dx=e.clientX-p.x,vel=Math.abs(dx)/Math.max(1,Date.now()-p.at),step=Math.abs(p.delta)>.25||(Math.abs(dx)>22&&vel>.35)?(p.delta>0?-1:1):0;workoutCarouselAnimate(step);
+}
+function workoutCarouselCancel(){const p=workoutCarouselDrag;workoutCarouselDrag=null;if(p?.dragging)workoutCarouselAnimate(0)}
+function workoutCarouselCard(date,offset,bounds){const center=offset===0;
  if(date<bounds.start||date>bounds.end)return '<span class="workout-deck-gap" aria-hidden="true"></span>';
- const s=workoutCarouselSlot(date),t=tr,fullDate=new Intl.DateTimeFormat(db.language==='fa'?'fa-IR':'en-AU',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'}).format(journeyDate(date)),label=s.saved?t('Workout completed','تمرین انجام‌شده'):s.rest?t('Rest day','استراحت'):s.past?t('Workout not recorded','تمرین ثبت نشده'):s.today?t('Today’s workout','تمرین امروز'):t('Upcoming workout','تمرین آینده'),action=s.saved?t('View history','نمایش سابقه'):s.rest?t('Rest','استراحت'):s.today&&s.plan?.plan?.length?t('Start workout','شروع تمرین'):s.plan?.plan?.length?t('View workout','نمایش تمرین'):t('Plan not assigned','برنامه تعیین نشده'),moves=(s.plan?.plan||[]).slice(0,center?3:1);
- return '<button type="button" class="workout-deck-card '+(center?'deck-center':'deck-side')+(s.today?' deck-today':'')+'" dir="'+t('ltr','rtl')+'" aria-label="'+esc(fullDate+' · '+label+' · '+action)+'" onclick="workoutCarouselChoose(\''+date+'\')"><time datetime="'+date+'">'+fullDate+'</time><div class="workout-deck-art">'+(moves.length?moves.map(m=>'<span>'+workoutExerciseThumbnail(m)+'</span>').join(''):'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#e0bd78" stroke-width="1.5"><path d="'+(s.rest?'M18 16A8 8 0 0 1 8 4a8 8 0 1 0 10 12Z':'M4 4h16v16H4zM4 9h16M8 2v4M16 2v4')+'"/></svg>')+'</div><b>'+label+'</b><span class="workout-deck-action">'+(center?action:t('Select','انتخاب'))+'</span></button>';
+ const s=workoutCarouselSlot(date),t=tr,fullDate=new Intl.DateTimeFormat(db.language==='fa'?'fa-IR':'en-AU',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'}).format(journeyDate(date)),label=s.saved?t('Workout completed','تمرین انجام‌شده'):s.rest?t('Rest day','استراحت'):s.past?t('Workout not recorded','تمرین ثبت نشده'):s.today?t('Today’s workout','تمرین امروز'):t('Upcoming workout','تمرین آینده'),action=s.saved?t('View history','نمایش سابقه'):s.rest?t('Rest','استراحت'):s.today&&s.plan?.plan?.length?t('Start workout','شروع تمرین'):s.plan?.plan?.length?t('View workout','نمایش تمرین'):t('Plan not assigned','برنامه تعیین نشده'),moves=(s.plan?.plan||[]).slice(0,3);
+ return '<button type="button" data-deck-step="'+offset+'" class="workout-deck-card '+(center?'deck-center':'deck-side')+(s.today?' deck-today':'')+'" dir="'+t('ltr','rtl')+'" aria-label="'+esc(fullDate+' · '+label+' · '+action)+'" onclick="workoutCarouselChoose(\''+date+'\')"><time datetime="'+date+'">'+fullDate+'</time><div class="workout-deck-art">'+(moves.length?moves.map(m=>'<span>'+workoutExerciseThumbnail(m)+'</span>').join(''):'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#e0bd78" stroke-width="1.5"><path d="'+(s.rest?'M18 16A8 8 0 0 1 8 4a8 8 0 1 0 10 12Z':'M4 4h16v16H4zM4 9h16M8 2v4M16 2v4')+'"/></svg>')+'</div><b>'+label+'</b><span class="workout-deck-action">' +action+'</span></button>';
 }
 function workoutCalendarPage(){
  document.body.classList.remove('wp-in-session');if(entryMode==='dailyEquipment'){dailyEquipmentPage();return;}
  const now=today(),t=tr,bounds=workoutCarouselBounds(now);
  if(workoutCarouselToday!==now||!workoutCarouselDate||workoutCarouselDate<bounds.start||workoutCarouselDate>bounds.end){workoutCarouselToday=now;workoutCarouselDate=now}
  const center=workoutCarouselDate,left=workoutDateShift(center,-1),right=workoutDateShift(center,1);
- app.innerHTML='<section class="workout-calendar"><h2>'+t('Daily workouts','تمرین روزانه')+'</h2>'+checkReminder()+dailyLocationCard()+workoutTodayPerformance()+workoutPersonalRecords()+(session?'<aside class="tm-workout-sandbox"><b>'+t('Session in progress','جلسه در حال انجام')+'</b><button type="button" onclick="workout()">'+t('Resume','ادامهٔ جلسه')+'</button></aside>':'')+'<div class="workout-week-heading"><b>'+t('Workout timeline','مسیر تمرین‌ها')+'</b></div><div class="workout-deck-controls" dir="ltr"><button type="button" aria-label="'+t('Previous day','روز قبل')+'" '+(left<bounds.start?'disabled':'')+' onclick="workoutCarouselShift(-1)">‹</button><div class="workout-deck" tabindex="0" onpointerdown="workoutCarouselDown(event)" onpointerup="workoutCarouselUp(event)" onpointercancel="workoutCarouselDrag=null" onkeydown="if(event.target===this&&event.key===\'ArrowLeft\'){event.preventDefault();workoutCarouselShift(-1)}else if(event.target===this&&event.key===\'ArrowRight\'){event.preventDefault();workoutCarouselShift(1)}">'+workoutCarouselCard(left,false,bounds)+workoutCarouselCard(center,true,bounds)+workoutCarouselCard(right,false,bounds)+'</div><button type="button" aria-label="'+t('Next day','روز بعد')+'" '+(right>bounds.end?'disabled':'')+' onclick="workoutCarouselShift(1)">›</button></div></section>';
+ app.innerHTML='<section class="workout-calendar"><h2>'+t('Daily workouts','تمرین روزانه')+'</h2>'+checkReminder()+dailyLocationCard()+workoutTodayPerformance()+workoutPersonalRecords()+(session?'<aside class="tm-workout-sandbox"><b>'+t('Session in progress','جلسه در حال انجام')+'</b><button type="button" onclick="workout()">'+t('Resume','ادامهٔ جلسه')+'</button></aside>':'')+'<div class="workout-week-heading"><b>'+t('Workout timeline','مسیر تمرین‌ها')+'</b></div><div class="workout-deck-controls" dir="ltr"><button type="button" aria-label="'+t('Previous day','روز قبل')+'" '+(left<bounds.start?'disabled':'')+' onclick="workoutCarouselShift(-1)">‹</button><div class="workout-deck-clip"><div class="workout-deck" tabindex="0" onpointerdown="workoutCarouselDown(event)" onpointermove="workoutCarouselMove(event)" onpointerup="workoutCarouselUp(event)" onpointercancel="workoutCarouselCancel()" onkeydown="if(event.target===this&&event.key===\'ArrowLeft\'){event.preventDefault();workoutCarouselShift(-1)}else if(event.target===this&&event.key===\'ArrowRight\'){event.preventDefault();workoutCarouselShift(1)}">'+[-2,-1,0,1,2].map(n=>workoutCarouselCard(workoutDateShift(center,n),n,bounds)).join('')+'</div></div><button type="button" aria-label="'+t('Next day','روز بعد')+'" '+(right>bounds.end?'disabled':'')+' onclick="workoutCarouselShift(1)">›</button></div></section>';workoutDeckPaint(0,false);
 }
 function workoutCarouselCheckDay(){if(page==='Workout'&&!session&&workoutCarouselToday&&workoutCarouselToday!==today()&&document.querySelector('.workout-deck'))workoutCalendarPage()}
-window.addEventListener('focus',workoutCarouselCheckDay);document.addEventListener('visibilitychange',()=>{if(!document.hidden)workoutCarouselCheckDay()});
+window.addEventListener('resize',()=>{if(!workoutCarouselAnimating&&!workoutCarouselDrag)workoutDeckPaint(0,false)});window.addEventListener('focus',workoutCarouselCheckDay);document.addEventListener('visibilitychange',()=>{if(!document.hidden)workoutCarouselCheckDay()});
 const tanfitNews=[]; // Optional app-owned announcements; no content until editorial entries exist.
 function workoutHomeNews(){
  const items=tanfitNews.filter(x=>typeof x.title==='string'&&x.title.trim()&&typeof x.href==='string').map(x=>{
